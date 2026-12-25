@@ -1,6 +1,6 @@
 import type { Address, PlaceKind, Provider, ProviderPlace } from '../core/types.js';
 import { compact, joinParts } from './address.js';
-import { getJson } from './request.js';
+import { endpoint, getJson } from './request.js';
 
 export interface GeoapifyOptions {
   apiKey: string;
@@ -66,9 +66,9 @@ export function geoapify(options: GeoapifyOptions): Provider {
   const { apiKey, url = 'https://api.geoapify.com/v1/geocode' } = options;
 
   const get = async (path: string, params: Record<string, string>, language: string | undefined, signal: AbortSignal) => {
-    const request = new URL(path, url.endsWith('/') ? url : `${url}/`);
+    const request = endpoint(path, url);
     request.search = String(new URLSearchParams({ ...params, format: 'json' }));
-    if (language) request.searchParams.set('lang', language.slice(0, 2).toLowerCase());
+    if (language) request.searchParams.set('lang', language.split('-')[0]!.toLowerCase());
     if (apiKey) request.searchParams.set('apiKey', apiKey);
     const { results } = await getJson<{ results: GeoapifyResult[] }>('Geoapify', request, signal);
     return results.map(toPlace);
@@ -84,7 +84,7 @@ export function geoapify(options: GeoapifyOptions): Provider {
       const params = {
         text,
         limit: String(limit),
-        ...(countries && { filter: `countrycode:${countries.join(',').toLowerCase()}` }),
+        ...(countries?.length && { filter: `countrycode:${countries.join(',').toLowerCase()}` }),
         ...(near && { bias: `proximity:${near.lng},${near.lat}` }),
       };
       return get('autocomplete', params, language, signal);

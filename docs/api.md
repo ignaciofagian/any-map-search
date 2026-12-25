@@ -199,7 +199,7 @@ To change only the color, use `.ams-pin { color: ... }`.
 | Option | Default | |
 | --- | --- | --- |
 | `apiKey` | required | It is visible in the browser, so restrict it to your domains |
-| `url` | `https://api.geoapify.com/v1/geocode` | A proxy, to keep the key on your server. Use an empty `apiKey` |
+| `url` | `https://api.geoapify.com/v1/geocode` | A proxy, to keep the key on your server, such as `/api/geocode`. Use an empty `apiKey` |
 
 ## Errors
 

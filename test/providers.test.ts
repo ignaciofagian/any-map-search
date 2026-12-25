@@ -118,3 +118,12 @@ it('returns nothing where there are no addresses', async () => {
   answer({ results: [] });
   expect(await geoapify({ apiKey: 'k' }).reverse!({ position }, signal)).toBeNull();
 });
+
+it('accepts a proxy on the same site and ignores empty countries', async () => {
+  const fetch = answer({ results: [] });
+  await geoapify({ apiKey: '', url: '/api/geocode' }).search({ text: 'x', limit: 5, language: 'fil', countries: [] }, signal);
+  const url = fetch.mock.calls[0]![0];
+  expect(url.href).toContain(`${location.origin}/api/geocode/autocomplete?`);
+  expect(url.searchParams.get('lang')).toBe('fil');
+  expect(url.searchParams.has('filter')).toBe(false);
+});

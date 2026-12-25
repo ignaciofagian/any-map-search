@@ -1,6 +1,6 @@
 import type { Address, PlaceKind, Provider, ProviderPlace } from '../core/types.js';
 import { compact, joinParts, streetLine } from './address.js';
-import { getJson } from './request.js';
+import { endpoint, getJson } from './request.js';
 
 export interface NominatimOptions {
   /** The public server allows one request per second and no autocomplete. */
@@ -65,7 +65,7 @@ export function nominatim(options: NominatimOptions = {}): Provider {
   const { url = 'https://nominatim.openstreetmap.org', autocomplete = false } = options;
 
   const get = <T>(path: string, params: Record<string, string>, language: string | undefined, signal: AbortSignal) => {
-    const request = new URL(path, url.endsWith('/') ? url : `${url}/`);
+    const request = endpoint(path, url);
     request.search = String(new URLSearchParams({ ...params, format: 'jsonv2', addressdetails: '1' }));
     if (language) request.searchParams.set('accept-language', language);
     return getJson<T>('Nominatim', request, signal);
@@ -76,7 +76,7 @@ export function nominatim(options: NominatimOptions = {}): Provider {
     autocomplete,
     attribution: [{ text: '© OpenStreetMap', url: 'https://www.openstreetmap.org/copyright' }],
     async search({ text, limit, language, countries }, signal) {
-      const params = { q: text, limit: String(limit), ...(countries && { countrycodes: countries.join(',').toLowerCase() }) };
+      const params = { q: text, limit: String(limit), ...(countries?.length && { countrycodes: countries.join(',').toLowerCase() }) };
       const results = await get<NominatimResult[]>('search', params, language, signal);
       return results.map(toPlace);
     },

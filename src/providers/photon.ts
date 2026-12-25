@@ -1,6 +1,6 @@
 import type { Address, Bounds, PlaceKind, Provider, ProviderPlace } from '../core/types.js';
 import { compact, joinParts, streetLine } from './address.js';
-import { getJson } from './request.js';
+import { endpoint, getJson } from './request.js';
 
 export interface PhotonOptions {
   /** The public server is only for light use. */
@@ -32,7 +32,7 @@ interface PhotonFeature {
 
 function kindOf({ type, name, housenumber }: PhotonFeature['properties']): PlaceKind {
   if (type === 'street') return 'street';
-  if (type !== 'house') return 'area';
+  if (type !== 'house' && type !== 'other') return 'area';
   return housenumber && !name ? 'address' : 'poi';
 }
 
@@ -71,8 +71,8 @@ export function photon(options: PhotonOptions = {}): Provider {
   const { url = 'https://photon.komoot.io', languages = ['en', 'de', 'fr'] } = options;
 
   const get = async (path: string, params: URLSearchParams, language: string | undefined, signal: AbortSignal) => {
-    const request = new URL(path, url.endsWith('/') ? url : `${url}/`);
-    const lang = language?.slice(0, 2).toLowerCase();
+    const request = endpoint(path, url);
+    const lang = language?.split('-')[0]!.toLowerCase();
     if (lang && languages.includes(lang)) params.set('lang', lang);
     request.search = String(params);
     const { features } = await getJson<{ features: PhotonFeature[] }>('Photon', request, signal);
