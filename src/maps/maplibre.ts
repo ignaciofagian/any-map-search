@@ -36,7 +36,7 @@ export function maplibre(map: Map, options: PinOptions = {}): MapAdapter {
     },
     mount(element) {
       const wrapper = document.createElement('div');
-      wrapper.className = 'maplibregl-ctrl';
+      wrapper.className = 'maplibregl-ctrl ams-control';
       wrapper.append(element);
       const control = { onAdd: () => wrapper, onRemove: () => wrapper.remove() };
       map.addControl(control, 'top-left');

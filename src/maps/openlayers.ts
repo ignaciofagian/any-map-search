@@ -1,13 +1,15 @@
 import type Map from 'ol/Map.js';
 import Overlay from 'ol/Overlay.js';
 import Control from 'ol/control/Control.js';
-import { fromLonLat, toLonLat, transformExtent } from 'ol/proj.js';
+import { fromLonLat, getUserProjection, toLonLat, transformExtent } from 'ol/proj.js';
 import type { MapAdapter, Position } from '../core/types.js';
 import { createPin, type PinOptions } from './pin.js';
 
+const CLICK_TOLERANCE = 3;
+
 export function openlayers(map: Map, options: PinOptions = {}): MapAdapter {
   const { anchor = 'bottom' } = options;
-  const projection = () => map.getView().getProjection();
+  const projection = () => getUserProjection() ?? map.getView().getProjection();
   const toMap = ({ lng, lat }: Position) => fromLonLat([lng, lat], projection());
   let pin: Overlay | undefined;
   let onMove: ((position: Position) => void) | undefined;
@@ -18,12 +20,16 @@ export function openlayers(map: Map, options: PinOptions = {}): MapAdapter {
     element.style.touchAction = 'none';
     element.addEventListener('pointerdown', (start) => {
       const from = map.getPixelFromCoordinate(overlay.getPosition()!);
+      let moved = false;
       const move = (event: PointerEvent) => {
-        const pixel = [from[0]! + event.clientX - start.clientX, from[1]! + event.clientY - start.clientY];
-        overlay.setPosition(map.getCoordinateFromPixel(pixel));
+        const [x, y] = [event.clientX - start.clientX, event.clientY - start.clientY];
+        if (!moved && Math.hypot(x, y) < CLICK_TOLERANCE) return;
+        moved = true;
+        overlay.setPosition(map.getCoordinateFromPixel([from[0]! + x, from[1]! + y]));
       };
       const end = () => {
         element.removeEventListener('pointermove', move);
+        if (!moved) return;
         const [lng, lat] = toLonLat(overlay.getPosition()!, projection());
         onMove?.({ lng: lng!, lat: lat! });
       };
@@ -44,7 +50,9 @@ export function openlayers(map: Map, options: PinOptions = {}): MapAdapter {
     show({ position, bounds }) {
       const view = map.getView();
       if (bounds) {
-        const extent = transformExtent(bounds, 'EPSG:4326', projection());
+        const [west, south, east, north] = bounds;
+        const degrees = [west, south, east < west ? east + 360 : east, north];
+        const extent = transformExtent(degrees, 'EPSG:4326', projection());
         view.fit(extent, { padding: [40, 40, 40, 40], maxZoom: 17, duration: 500 });
       } else {
         view.animate({ center: toMap(position), zoom: 17, duration: 500 });

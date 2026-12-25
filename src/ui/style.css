@@ -86,4 +86,7 @@
 .ams-confirm:disabled { opacity: 0.6; cursor: default; }
 .ams-pin { display: flex; width: max-content; color: #d1242f; cursor: grab; }
 .ams-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-.ams-ol-control { position: absolute; top: 10px; left: 10px; }
+.ams-control { position: relative; z-index: 1; }
+.ams-control.leaflet-control { z-index: 801; }
+.ams-ol-control { position: absolute; z-index: 1; top: 10px; left: 10px; }
+:has(> .ol-zoom) > .ams-ol-control { left: 48px; }

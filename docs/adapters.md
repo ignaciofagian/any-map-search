@@ -53,6 +53,7 @@ import type { MapAdapter } from 'any-map-search';
 export function myMap(map): MapAdapter {
   return {
     name: 'my-map',
+    target: map,
     getCenter: () => map.center,
     show: ({ position, bounds }) => (bounds ? map.fit(bounds) : map.goTo(position)),
     setPin: (position, onMove) => map.addPin(position, { onDragEnd: onMove }),
@@ -65,8 +66,8 @@ export function myMap(map): MapAdapter {
 | Property | |
 | --- | --- |
 | `name` | Compared with `allowedMaps` |
-| `target` | Optional. The map itself, so React knows that two adapters are of the same map |
-| `getCenter()` | Position used to put closer results first |
+| `target` | The map itself. Needed in React, to know that two adapters are of the same map |
+| `getCenter()` | Position used to put closer results first, or `null` if there is none yet |
 | `show(place)` | Moves the map to the place |
 | `setPin(position, onMove)` | Adds the pin, or moves it if there is one. Call `onMove` when the user drops it |
 | `removePin()` | Must also work without a pin |

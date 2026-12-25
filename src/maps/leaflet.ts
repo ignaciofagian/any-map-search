@@ -11,13 +11,17 @@ export function leaflet(map: Map, options: PinOptions = {}): MapAdapter {
     name: 'leaflet',
     target: map,
     getCenter() {
-      const { lng, lat } = map.getCenter();
-      return { lng, lat };
+      try {
+        const { lng, lat } = map.getCenter();
+        return { lng, lat };
+      } catch {
+        return null; // The map has no view yet.
+      }
     },
     show({ position, bounds }) {
       if (bounds) {
         const [west, south, east, north] = bounds;
-        map.fitBounds([[south, west], [north, east]], { padding: [40, 40], maxZoom: 17 });
+        map.fitBounds([[south, west], [north, east < west ? east + 360 : east]], { padding: [40, 40], maxZoom: 17 });
       } else {
         map.setView([position.lat, position.lng], 17);
       }
@@ -43,8 +47,11 @@ export function leaflet(map: Map, options: PinOptions = {}): MapAdapter {
     },
     mount(element) {
       const wrapper = document.createElement('div');
+      wrapper.className = 'ams-control';
       wrapper.append(element);
       DomEvent.disableClickPropagation(wrapper);
+      // The chosen option is already removed when Leaflet looks for its parents.
+      DomEvent.on(wrapper, 'click', DomEvent.stopPropagation);
       DomEvent.disableScrollPropagation(wrapper);
       const control = new Control({ position: 'topleft' });
       control.onAdd = () => wrapper;

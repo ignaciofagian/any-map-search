@@ -135,13 +135,13 @@ export function createSearch(options: SearchOptions): Search {
 
   const find = (text: string) => {
     const { limit = 5, language, countries } = settings;
-    const near = map && wrap(map.getCenter());
+    const center = map?.getCenter();
     const query = {
       text,
       limit,
       ...(language && { language }),
       ...(countries && { countries }),
-      ...(near && { near }),
+      ...(center && { near: wrap(center) }),
     };
     void run(
       (signal) => provider.search(query, signal),
