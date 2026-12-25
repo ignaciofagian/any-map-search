@@ -1,9 +1,11 @@
 import { Marker, type Map } from 'maplibre-gl';
 import type { MapAdapter, Position } from '../core/types.js';
 import { createPin, type PinOptions } from './pin.js';
+import { boundsOf, MAX_ZOOM, paddingOf } from './view.js';
 
 export function maplibre(map: Map, options: PinOptions = {}): MapAdapter {
   const { anchor = 'bottom' } = options;
+  let hasBox = false;
   let pin: Marker | undefined;
   let onMove: ((position: Position) => void) | undefined;
 
@@ -14,9 +16,9 @@ export function maplibre(map: Map, options: PinOptions = {}): MapAdapter {
       const { lng, lat } = map.getCenter();
       return { lng, lat };
     },
-    show({ position, bounds }) {
-      if (bounds) map.fitBounds(bounds, { padding: 40, maxZoom: 17 });
-      else map.flyTo({ center: position, zoom: 17 });
+    show(place) {
+      const { clientWidth, clientHeight } = map.getContainer();
+      map.fitBounds(boundsOf(place), { padding: paddingOf(clientWidth, clientHeight, hasBox), maxZoom: MAX_ZOOM });
     },
     setPin(position, listener) {
       onMove = listener;
@@ -36,11 +38,15 @@ export function maplibre(map: Map, options: PinOptions = {}): MapAdapter {
     },
     mount(element) {
       const wrapper = document.createElement('div');
-      wrapper.className = 'maplibregl-ctrl';
+      wrapper.className = 'maplibregl-ctrl ams-control';
       wrapper.append(element);
       const control = { onAdd: () => wrapper, onRemove: () => wrapper.remove() };
       map.addControl(control, 'top-left');
-      return () => void map.removeControl(control);
+      hasBox = true;
+      return () => {
+        hasBox = false;
+        map.removeControl(control);
+      };
     },
   };
 }

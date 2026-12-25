@@ -15,6 +15,8 @@ export function createPin({ pin }: PinOptions): HTMLElement {
   element.className = 'ams-pin';
   if (pin) element.append(pin());
   else element.innerHTML = DEFAULT_PIN;
+  // Without this, a click on the pin is also a click on the map.
+  element.addEventListener('click', (event) => event.stopPropagation());
   // Images have their own drag, which would cancel ours.
   element.addEventListener('dragstart', (event) => event.preventDefault());
   return element;
