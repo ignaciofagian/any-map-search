@@ -35,32 +35,35 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "default": "./dist/index.js"
     },
     "./maplibre": {
       "types": "./dist/maps/maplibre.d.ts",
-      "import": "./dist/maps/maplibre.js"
+      "default": "./dist/maps/maplibre.js"
     },
     "./leaflet": {
       "types": "./dist/maps/leaflet.d.ts",
-      "import": "./dist/maps/leaflet.js"
+      "default": "./dist/maps/leaflet.js"
     },
     "./openlayers": {
       "types": "./dist/maps/openlayers.d.ts",
-      "import": "./dist/maps/openlayers.js"
+      "default": "./dist/maps/openlayers.js"
     },
     "./react": {
       "types": "./dist/react/index.d.ts",
-      "import": "./dist/react/index.js"
+      "default": "./dist/react/index.js"
     },
-    "./style.css": "./dist/style.css"
+    "./style.css": {
+      "types": "./dist/style.css.d.ts",
+      "default": "./dist/style.css"
+    }
   },
   "engines": {
     "node": ">=20.19"
   },
   "scripts": {
     "dev": "vite demo",
-    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && node -e \"fs.copyFileSync('src/ui/style.css','dist/style.css')\"",
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && node -e \"fs.copyFileSync('src/ui/style.css','dist/style.css');fs.writeFileSync('dist/style.css.d.ts','export {};')\"",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build:demo": "vite build demo",
