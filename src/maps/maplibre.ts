@@ -9,6 +9,12 @@ export function maplibre(map: Map, options: PinOptions = {}): MapAdapter {
   let pin: Marker | undefined;
   let onMove: ((position: Position) => void) | undefined;
 
+  // The map does not hear a release over the search box, and the pin would follow the mouse.
+  const endDrag = ({ target, clientX, clientY }: MouseEvent) => {
+    const canvas = map.getCanvasContainer();
+    if (!canvas.contains(target as Node)) canvas.dispatchEvent(new MouseEvent('mouseup', { clientX, clientY }));
+  };
+
   return {
     name: 'maplibre',
     target: map,
@@ -23,7 +29,9 @@ export function maplibre(map: Map, options: PinOptions = {}): MapAdapter {
     setPin(position, listener) {
       onMove = listener;
       if (!pin) {
-        const marker = new Marker({ element: createPin(options), anchor, draggable: true });
+        const element = createPin(options);
+        element.addEventListener('mousedown', () => window.addEventListener('mouseup', endDrag, { once: true }));
+        const marker = new Marker({ element, anchor, draggable: true });
         marker.on('dragend', () => {
           const { lng, lat } = marker.getLngLat();
           onMove?.({ lng, lat });
