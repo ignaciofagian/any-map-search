@@ -67,12 +67,12 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
   const listId = `ams-list-${++boxes}`;
   let active = -1;
   let open = false;
-  let hasLeft = false;
+  let hasLeft = true;
   let isDestroyed = false;
   let mountedOn: MapAdapter | null = null;
   let unmount: (() => void) | undefined;
 
-  const element = make('div', 'ams-box', { tabindex: '-1' });
+  const element = make('div', 'ams-box');
   const input = make('input', 'ams-input', {
     type: 'text',
     role: 'combobox',
@@ -91,7 +91,7 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
   locate.innerHTML = LOCATE_ICON;
   const field = make('div', 'ams-field');
   field.append(input, locate, clear);
-  const list = make('ul', 'ams-list', { id: listId, role: 'listbox', 'aria-label': text.placeholder });
+  const list = make('ul', 'ams-list', { id: listId, role: 'listbox', tabindex: '-1', 'aria-label': text.placeholder });
   const message = make('p', 'ams-message', { role: 'status' });
   const attribution = make('p', 'ams-attribution');
   const panel = make('div', 'ams-panel');
@@ -106,10 +106,12 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
   const setActive = (index: number) => {
     active = index;
     [...list.children].forEach((option, i) => option.setAttribute('aria-selected', String(i === active)));
-    const option = list.children[active];
+    const option = list.children[active] as HTMLElement | undefined;
     if (option) {
       input.setAttribute('aria-activedescendant', option.id);
-      option.scrollIntoView?.({ block: 'nearest' });
+      // scrollIntoView would also scroll the map.
+      const { offsetTop: top, offsetHeight: height } = option;
+      list.scrollTop = Math.max(top + height - list.clientHeight, Math.min(top, list.scrollTop));
     } else {
       input.removeAttribute('aria-activedescendant');
     }
@@ -179,22 +181,28 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
         return link;
       }),
     );
+    if (state.status === 'loading' && shown?.status !== 'loading') hasLeft = false;
     if (state.status !== shown?.status || state.results !== shown?.results) {
       const isDone = state.status === 'ready' || state.status === 'error';
-      setOpen(isDone && !(hasLeft && state.results.length > 0));
+      setOpen(isDone && (!hasLeft || state.error instanceof LocationError));
     }
     pinBar.hidden = !state.needsConfirmation;
     accept.disabled = state.status === 'loading';
     question.textContent = state.needsConfirmation ? text.adjustPin(state.selected?.missingNumbers ?? []) : '';
     // Hiding the button in use would lose the focus.
-    if (element.contains(document.activeElement?.closest('[hidden]') ?? null)) element.focus({ preventScroll: true });
+    const { activeElement } = element.getRootNode() as Document | ShadowRoot;
+    if (element.contains(activeElement?.closest('[hidden]') ?? null)) {
+      element.tabIndex = -1;
+      element.addEventListener('blur', () => element.removeAttribute('tabindex'), { once: true });
+      element.focus({ preventScroll: true });
+    }
     shown = state;
   };
 
   input.addEventListener('input', () => search.query(input.value));
   input.addEventListener('focus', () => {
     hasLeft = false;
-    if (search.state.results.length > 0) setOpen(true);
+    if (search.state.status === 'ready' || search.state.status === 'error') setOpen(true);
   });
   element.addEventListener('focusout', ({ relatedTarget }) => {
     if (element.contains(relatedTarget as Node | null)) return;
@@ -234,6 +242,10 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
   locate.addEventListener('click', () => void search.locate());
   accept.addEventListener('click', () => search.confirm());
 
+  const onReset = (event: Event) => {
+    if (event.target === input.form && !event.defaultPrevented) search.clear();
+  };
+  document.addEventListener('reset', onReset);
   const stop = search.on('change', render);
   render();
 
@@ -243,6 +255,7 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
     destroy() {
       isDestroyed = true;
       stop();
+      document.removeEventListener('reset', onReset);
       unmount?.();
       element.remove();
     },
