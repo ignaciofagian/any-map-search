@@ -1,0 +1,24 @@
+* { box-sizing: border-box; }
+body { display: grid; grid-template: auto auto 1fr auto / minmax(0, 1fr); height: 100dvh; margin: 0; color: #1b1f24; font: 14px/1.4 system-ui, sans-serif; }
+header, .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 16px; }
+header { border-bottom: 1px solid #d0d7de; }
+h1 { margin: 0; font-size: 17px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; }
+header a { padding: 6px 10px; color: #424a53; text-decoration: none; border-radius: 6px; }
+header a:hover { background: #f3f5f7; }
+header a[aria-current] { color: #0b63ce; font-weight: 600; background: #eef4fc; }
+.source { margin-left: auto; }
+.intro { margin: 0; padding: 10px 16px; }
+.controls select, .controls input, .controls button, .form label input { min-height: 34px; padding: 0 8px; font: inherit; background: #fff; border: 1px solid #d0d7de; border-radius: 6px; }
+.controls button { cursor: pointer; }
+.examples { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+[hidden] { display: none !important; }
+#map { position: relative; min-height: 0; }
+#map > .map { position: absolute; inset: 0; }
+pre { height: 170px; max-height: 24dvh; margin: 0; padding: 10px 16px; overflow: auto; font-size: 13px; white-space: pre-wrap; background: #f6f8fa; border-top: 1px solid #d0d7de; }
+.dot { width: 22px; height: 22px; background: #0b63ce; border: 4px solid #fff; border-radius: 50%; box-shadow: 0 1px 5px rgb(0 0 0 / 50%); }
+.form { padding: 16px; overflow: auto; }
+.form form { display: grid; gap: 12px; max-width: 420px; }
+.form label { display: grid; gap: 4px; }
+.form .ams-box { width: 100%; }
+@media (max-width: 600px) { pre { height: 84px; } .source { margin-left: 0; } }

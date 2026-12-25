@@ -1,0 +1,97 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createSearch } from '../src/core/search.js';
+import { createSearchBox } from '../src/ui/search-box.js';
+import type { Provider } from '../src/core/types.js';
+import { fakeMap, fakeProvider, house, street, withReverse } from './helpers.js';
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  document.body.replaceChildren();
+});
+
+async function setup(provider = fakeProvider()) {
+  const map = fakeMap();
+  const search = createSearch({ provider, map });
+  const box = createSearchBox(search);
+  const type = async (text: string) => {
+    box.input.value = text;
+    box.input.dispatchEvent(new Event('input'));
+    await vi.advanceTimersByTimeAsync(300);
+  };
+  const press = (key: string) => box.input.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+  return { map, search, box, type, press };
+}
+
+it('shows suggestions and chooses one with the keyboard', async () => {
+  const { search, box, type, press } = await setup();
+  await type('downing street');
+  expect(box.input.getAttribute('aria-expanded')).toBe('true');
+  press('ArrowDown');
+  press('ArrowDown');
+  const active = document.getElementById(box.input.getAttribute('aria-activedescendant')!);
+  expect(active?.textContent).toContain('10 Downing Street');
+  press('Enter');
+  expect(search.state.selected?.id).toBe('N2');
+  expect(box.input.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('does not choose the first result by accident', async () => {
+  const { search, type, press } = await setup();
+  await type('downing street');
+  press('Enter');
+  expect(search.state.selected).toBeNull();
+  press('Enter');
+  expect(search.state.selected?.id).toBe('W1');
+});
+
+it('asks to move the pin and confirms', async () => {
+  const { search, box, type } = await setup();
+  await type('treinta y tres 600');
+  box.element.querySelector<HTMLElement>('.ams-option')!.click();
+  expect(box.element.querySelector('.ams-question')!.textContent).toContain('600');
+  box.element.querySelector<HTMLElement>('.ams-confirm')!.click();
+  expect(search.state.selected?.accuracy).toBe('confirmed');
+  expect(box.element.querySelector<HTMLElement>('.ams-pin-bar')!.hidden).toBe(true);
+});
+
+it('shows provider text as text', async () => {
+  const { box, type } = await setup(fakeProvider([{ ...street, title: '<img src=x onerror=alert(1)>' }]));
+  await type('whatever');
+  expect(box.element.querySelector('img')).toBeNull();
+});
+
+it('moves to a new map and leaves nothing behind', async () => {
+  const { map, search, box } = await setup();
+  const other = fakeMap();
+  search.setMap(other);
+  expect(map.mount).toHaveBeenCalledTimes(1);
+  expect(other.mount).toHaveBeenCalledTimes(1);
+  box.destroy();
+  expect(document.body.children).toHaveLength(0);
+});
+
+it('searches with Enter when it does not search while typing', async () => {
+  const provider = { ...fakeProvider(), autocomplete: false };
+  const { box, type, press } = await setup(provider);
+  await type('downing');
+  expect(box.element.querySelectorAll('.ams-option')).toHaveLength(0);
+  press('Enter');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(box.element.querySelectorAll('.ams-option')).toHaveLength(2);
+});
+
+it('shows the location button only when it can work', () => {
+  const button = (provider: Provider, locate: boolean) =>
+    createSearchBox(createSearch({ provider }), { container: document.body, locate }).element.querySelector('button')!;
+  expect(button(withReverse(), true).hidden).toBe(false);
+  expect(button(withReverse(), false).hidden).toBe(true);
+  expect(button(fakeProvider(), true).hidden).toBe(true);
+});
+
+it('writes the address of a picked position', async () => {
+  const search = createSearch({ provider: withReverse() });
+  const box = createSearchBox(search, { container: document.body });
+  await search.pick(house.position);
+  expect(box.input.value).toBe('10 Downing Street, London, United Kingdom');
+});

@@ -1,0 +1,201 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createSearch } from '../src/core/search.js';
+import type { ProviderPlace } from '../src/core/types.js';
+import { fakeMap, fakeProvider, house, street, withReverse } from './helpers.js';
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+const settle = () => vi.advanceTimersByTimeAsync(300);
+
+it('sends one request after the last key, near the map center', async () => {
+  const provider = fakeProvider();
+  const search = createSearch({ provider, map: fakeMap() });
+  search.query('downi');
+  search.query('downing');
+  await settle();
+  expect(provider.search).toHaveBeenCalledTimes(1);
+  expect(provider.search.mock.calls[0]?.[0]).toEqual({ text: 'downing', limit: 5, near: { lng: -170, lat: 10 } });
+  expect(search.state.status).toBe('ready');
+});
+
+it('does not search short texts', async () => {
+  const provider = fakeProvider();
+  createSearch({ provider }).query('ab ');
+  await settle();
+  expect(provider.search).not.toHaveBeenCalled();
+});
+
+it('ignores an old answer that arrives late', async () => {
+  const provider = fakeProvider();
+  const answers: ((places: ProviderPlace[]) => void)[] = [];
+  provider.search.mockImplementation(() => new Promise((resolve) => void answers.push(resolve)));
+  const search = createSearch({ provider });
+  search.query('first');
+  await settle();
+  search.query('second');
+  await settle();
+  answers[1]?.([house]);
+  answers[0]?.([street]);
+  await settle();
+  expect(provider.search.mock.calls[0]?.[1].aborted).toBe(true);
+  expect(search.state.results.map(({ id }) => id)).toEqual(['N2']);
+});
+
+it('asks to check the pin only when a number was not found', async () => {
+  const search = createSearch({ provider: fakeProvider(), map: fakeMap() });
+  search.query('treinta y tres 600');
+  await settle();
+  search.select(search.state.results[0]!);
+  expect(search.state.needsConfirmation).toBe(true);
+
+  search.query('treinta y tres');
+  await settle();
+  search.select(search.state.results[0]!);
+  expect(search.state.needsConfirmation).toBe(false);
+});
+
+it('returns the position of the pin once confirmed', async () => {
+  const map = fakeMap();
+  const search = createSearch({ provider: fakeProvider(), map });
+  const confirmed = vi.fn();
+  search.on('confirm', confirmed);
+  search.query('treinta y tres 600');
+  await settle();
+  search.select(search.state.results[0]!);
+  map.drag({ lng: -55.2, lat: -34.3 });
+  search.confirm();
+  expect(confirmed.mock.calls[0]?.[0]).toMatchObject({
+    accuracy: 'confirmed',
+    missingNumbers: ['600'],
+    position: { lng: -55.2, lat: -34.3 },
+  });
+  expect(search.state.needsConfirmation).toBe(false);
+});
+
+it('reports errors and recovers', async () => {
+  const provider = fakeProvider();
+  provider.search.mockRejectedValueOnce(new Error('down'));
+  const search = createSearch({ provider });
+  search.query('downing');
+  await settle();
+  expect(search.state).toMatchObject({ status: 'error', results: [] });
+  search.query('downing s');
+  await settle();
+  expect(search.state).toMatchObject({ status: 'ready', error: null });
+});
+
+it('moves the selection to another map', async () => {
+  const first = fakeMap();
+  const second = fakeMap();
+  const search = createSearch({ provider: fakeProvider(), map: first });
+  search.query('downing');
+  await settle();
+  search.select(search.state.results[1]!);
+  search.setMap(second);
+  expect(first.removePin).toHaveBeenCalled();
+  expect(second.setPin).toHaveBeenCalledTimes(1);
+});
+
+it('rejects a provider on a map it does not allow', () => {
+  const provider = { ...fakeProvider(), allowedMaps: ['google'] };
+  expect(() => createSearch({ provider, map: fakeMap('leaflet') })).toThrow('can only be shown on: google');
+  expect(() => createSearch({ provider, map: fakeMap('google') })).not.toThrow();
+});
+
+it('does not answer after destroy', async () => {
+  const search = createSearch({ provider: fakeProvider() });
+  const change = vi.fn();
+  search.query('downing');
+  search.on('change', change);
+  search.destroy();
+  await settle();
+  expect(change).not.toHaveBeenCalled();
+});
+
+it('puts the typed address first', async () => {
+  const search = createSearch({ provider: fakeProvider([street, house]) });
+  search.query('10 downing street');
+  await settle();
+  expect(search.state.results.map(({ id }) => id)).toEqual(['N2', 'W1']);
+});
+
+it('asks to check the pin of a place without the typed number', async () => {
+  const shop: ProviderPlace = { ...house, kind: 'poi', title: 'Corso Roma', address: { city: 'Noventa di Piave' } };
+  const search = createSearch({ provider: fakeProvider([shop]), map: fakeMap() });
+  search.query('via del corso 300, roma');
+  await settle();
+  search.select(search.state.results[0]!);
+  expect(search.state.needsConfirmation).toBe(true);
+});
+
+it('waits for submit when the provider does not allow autocomplete', async () => {
+  const provider = { ...fakeProvider(), autocomplete: false };
+  const search = createSearch({ provider });
+  search.query('downing');
+  await settle();
+  expect(provider.search).not.toHaveBeenCalled();
+  search.submit();
+  search.submit();
+  await settle();
+  expect(provider.search).toHaveBeenCalledTimes(1);
+  expect(search.state.status).toBe('ready');
+});
+
+it('submits at once without repeating the request', async () => {
+  const provider = fakeProvider();
+  const search = createSearch({ provider });
+  search.query('downing');
+  search.submit();
+  await settle();
+  expect(provider.search).toHaveBeenCalledTimes(1);
+});
+
+it('updates the address when the pin moves', async () => {
+  const map = fakeMap();
+  const search = createSearch({ provider: withReverse(), map });
+  search.select({ ...street, accuracy: 'street', missingNumbers: [] });
+  map.drag(house.position);
+  await settle();
+  expect(search.state.selected).toMatchObject({ title: house.title, accuracy: 'address', position: house.position });
+});
+
+it('keeps the typed number as missing when the pin moves', async () => {
+  const map = fakeMap();
+  const search = createSearch({ provider: withReverse(), map });
+  search.select({ ...street, accuracy: 'street', missingNumbers: ['600'] });
+  map.drag(house.position);
+  await settle();
+  expect(search.state.selected).toMatchObject({ title: 'Downing Street', accuracy: 'street', missingNumbers: ['600'] });
+});
+
+it('keeps the new position when its address fails', async () => {
+  const map = fakeMap();
+  const provider = withReverse();
+  provider.reverse.mockRejectedValue(new Error('down'));
+  const search = createSearch({ provider, map });
+  search.select({ ...street, accuracy: 'street', missingNumbers: [] });
+  map.drag(house.position);
+  await settle();
+  expect(search.state).toMatchObject({ status: 'idle', selected: { title: street.title, position: house.position } });
+});
+
+it('selects the address of a position', async () => {
+  const map = fakeMap();
+  const search = createSearch({ provider: withReverse(), map });
+  await search.pick(house.position);
+  expect(search.state).toMatchObject({ selected: { id: 'N2', accuracy: 'address' }, needsConfirmation: true });
+  expect(map.setPin).toHaveBeenCalled();
+});
+
+it('has no selection where there are no addresses', async () => {
+  const search = createSearch({ provider: withReverse(null) });
+  await search.pick(house.position);
+  expect(search.state).toMatchObject({ status: 'ready', results: [], selected: null });
+});
+
+it('reports when the location is not available', async () => {
+  const search = createSearch({ provider: withReverse() });
+  await search.locate();
+  expect(search.state.error?.name).toBe('LocationError');
+});

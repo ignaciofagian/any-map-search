@@ -1,0 +1,147 @@
+# any-map-search
+
+Address search for MapLibre, Leaflet and OpenLayers, with the geocoder you choose.
+
+[Demos](https://ignaciofagian.github.io/any-map-search/) | [API](docs/api.md) | [Write an adapter](docs/adapters.md)
+
+![A search for "999 Abbey Road, London". The street was found but the number was not, so the box asks to move the pin.](docs/screenshot.jpg)
+
+- **One search box, any map.** Change the map or the geocoder without touching the rest.
+- **Tells you how exact a result is.** If a house number is not in the data, the user can move the pin instead of getting a wrong address.
+- **Works both ways.** From text to a position, and from a position to an address.
+- **Accessible.** Keyboard navigation and screen reader support, with texts you can translate.
+- **Small.** About 5 KB compressed with one provider and one map, without dependencies of its own.
+- **Typed.** Written in TypeScript.
+
+## Install
+
+```sh
+npm install any-map-search
+```
+
+Add the map library you use, if you do not have it: `maplibre-gl`, `leaflet` or `ol`.
+
+## Quick start
+
+### MapLibre
+
+```ts
+import { Map } from 'maplibre-gl';
+import { createSearch, createSearchBox, photon } from 'any-map-search';
+import { maplibre } from 'any-map-search/maplibre';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import 'any-map-search/style.css';
+
+const map = new Map({
+  container: 'map',
+  style: 'https://tiles.openfreemap.org/styles/liberty',
+});
+
+const search = createSearch({ provider: photon(), map: maplibre(map) });
+createSearchBox(search);
+
+search.on('select', (place) => {
+  console.log(place.title, place.position, place.accuracy);
+});
+```
+
+### Leaflet
+
+```ts
+import { leaflet } from 'any-map-search/leaflet';
+
+const search = createSearch({ provider: photon(), map: leaflet(map) });
+```
+
+### OpenLayers
+
+```ts
+import { openlayers } from 'any-map-search/openlayers';
+
+const search = createSearch({ provider: photon(), map: openlayers(map) });
+```
+
+### Without a map
+
+```ts
+const search = createSearch({ provider: photon() });
+createSearchBox(search, { container: document.querySelector('#address') });
+```
+
+## Demos
+
+| Demo | Shows | Code |
+| --- | --- | --- |
+| [Playground](https://ignaciofagian.github.io/any-map-search/) | Every map, provider and pin | [main.ts](demo/playground/main.ts) |
+| [MapLibre](https://ignaciofagian.github.io/any-map-search/maplibre/) | Photon and the location button | [main.ts](demo/maplibre/main.ts) |
+| [Leaflet](https://ignaciofagian.github.io/any-map-search/leaflet/) | Nominatim and a custom pin | [main.ts](demo/leaflet/main.ts) |
+| [OpenLayers](https://ignaciofagian.github.io/any-map-search/openlayers/) | Some countries only, with custom texts | [main.ts](demo/openlayers/main.ts) |
+| [Form](https://ignaciofagian.github.io/any-map-search/form/) | Filling in an address form | [main.ts](demo/form/main.ts) |
+
+## Providers
+
+| Provider | Key | While typing | Notes |
+| --- | --- | --- | --- |
+| [`photon()`](docs/api.md#photon) | No | Yes | The public server is for light use |
+| [`nominatim()`](docs/api.md#nominatim) | No | On Enter | The public server allows one request per second |
+| [`geoapify()`](docs/api.md#geoapify) | Yes | Yes | |
+
+All three use OpenStreetMap data. The credits each one asks for are shown under the results. Check the terms of the provider before going to production.
+
+You can also [add your own](docs/adapters.md#providers).
+
+## How exact is a result
+
+Geocoders often answer with the street when they do not have the house, and it is easy to miss. Every place has an `accuracy`:
+
+| Value | Meaning |
+| --- | --- |
+| `address` | The typed street and number were found |
+| `street` | A street, or a house other than the typed one |
+| `poi` | A named place |
+| `area` | A city, region or country |
+| `confirmed` | The user accepted the pin |
+
+`missingNumbers` has the typed numbers that are not in the result. When there are any, the box asks to move the pin and `confirm` has the final position:
+
+```ts
+search.on('confirm', ({ position, address, missingNumbers }) => {
+  save({ position, address, missingNumbers });
+});
+```
+
+It compares what was typed with what came back, so it can be wrong. Many cities share a name: set `countries` when you know them.
+
+## Customize
+
+```ts
+maplibre(map, {
+  pin: () => {
+    const image = new Image();
+    image.src = '/my-pin.svg';
+    image.alt = '';
+    return image;
+  },
+});
+```
+
+```css
+.ams-box { --ams-accent: #1a7f37; }
+.ams-pin { color: #1a7f37; }
+```
+
+See [texts](docs/api.md#texts), [styles](docs/api.md#styles) and [pins](docs/api.md#maps) in the API. To build your own interface, use `createSearch` without `createSearchBox`.
+
+## Development
+
+```sh
+npm install
+npm run dev
+npm test
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)

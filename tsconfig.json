@@ -1,0 +1,34 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "paths": {
+      "any-map-search": [
+        "./src/index.ts"
+      ],
+      "any-map-search/style.css": [
+        "./src/ui/style.css"
+      ],
+      "any-map-search/*": [
+        "./src/maps/*.ts"
+      ]
+    }
+  },
+  "include": [
+    "src",
+    "test",
+    "demo"
+  ]
+}

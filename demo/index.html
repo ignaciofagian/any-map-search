@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Playground | any-map-search</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./playground/main.ts"></script>
+  </head>
+  <body>
+    <header>
+      <h1>any-map-search</h1>
+      <nav aria-label="Demos">
+        <a href="./" aria-current="page">Playground</a>
+        <a href="./maplibre/">MapLibre</a>
+        <a href="./leaflet/">Leaflet</a>
+        <a href="./openlayers/">OpenLayers</a>
+        <a href="./form/">Form</a>
+      </nav>
+      <a class="source" href="https://github.com/ignaciofagian/any-map-search/blob/main/demo/playground/main.ts">Source</a>
+    </header>
+    <div class="controls">
+      <label>Map <select id="map-name"><option value="maplibre">MapLibre</option><option value="leaflet">Leaflet</option><option value="openlayers">OpenLayers</option></select></label>
+      <label>Provider <select id="provider-name"><option value="photon">Photon</option><option value="nominatim">Nominatim (press Enter)</option><option value="geoapify">Geoapify</option></select></label>
+      <label id="key-field" hidden>API key <input id="key" type="password" autocomplete="off" /></label>
+      <label>Pin <select id="pin-name"><option value="default">Default</option><option value="image">Image</option><option value="dot">Dot</option></select></label>
+      <span class="examples">Try
+        <button type="button">10 Downing Street, London</button>
+        <button type="button">Gran Via 28, Madrid</button>
+        <button type="button">999 Abbey Road, London</button>
+      </span>
+    </div>
+    <main id="map"></main>
+    <pre id="output" aria-live="polite">Choose an address to see the result.</pre>
+  </body>
+</html>
