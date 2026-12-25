@@ -65,8 +65,7 @@ export function nominatim(options: NominatimOptions = {}): Provider {
   const { url = 'https://nominatim.openstreetmap.org', autocomplete = false } = options;
 
   const get = <T>(path: string, params: Record<string, string>, language: string | undefined, signal: AbortSignal) => {
-    const request = endpoint(path, url);
-    request.search = String(new URLSearchParams({ ...params, format: 'jsonv2', addressdetails: '1' }));
+    const request = endpoint(url, path, { ...params, format: 'jsonv2', addressdetails: '1' });
     if (language) request.searchParams.set('accept-language', language);
     return getJson<T>('Nominatim', request, signal);
   };

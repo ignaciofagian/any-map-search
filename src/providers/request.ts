@@ -9,8 +9,12 @@ export class ProviderError extends Error {
 }
 
 /** The base can be relative to the page, as in `/api/geocode`. */
-export const endpoint = (path: string, base: string): URL =>
-  new URL(path, new URL(base.endsWith('/') ? base : `${base}/`, globalThis.location?.href));
+export function endpoint(base: string, path: string, params: URLSearchParams | Record<string, string>): URL {
+  const url = new URL(base, globalThis.location?.href);
+  url.pathname = `${url.pathname.replace(/\/$/, '')}/${path}`;
+  for (const [name, value] of new URLSearchParams(params)) url.searchParams.append(name, value);
+  return url;
+}
 
 export async function getJson<T>(provider: string, url: URL, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal });

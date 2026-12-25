@@ -42,8 +42,8 @@ function toPlace(result: GeoapifyResult): ProviderPlace {
   return {
     id: result.place_id,
     kind: kindOf(result),
-    title: result.address_line1 ?? result.formatted,
-    subtitle: result.address_line2 ?? joinParts(result.city, result.state, result.country),
+    title: result.address_line1 || result.formatted,
+    subtitle: result.address_line2 || joinParts(result.city, result.state, result.country),
     position: { lng: result.lon, lat: result.lat },
     ...(bbox && { bounds: [bbox.lon1, bbox.lat1, bbox.lon2, bbox.lat2] as [number, number, number, number] }),
     address: compact<Address>({
@@ -66,9 +66,8 @@ export function geoapify(options: GeoapifyOptions): Provider {
   const { apiKey, url = 'https://api.geoapify.com/v1/geocode' } = options;
 
   const get = async (path: string, params: Record<string, string>, language: string | undefined, signal: AbortSignal) => {
-    const request = endpoint(path, url);
-    request.search = String(new URLSearchParams({ ...params, format: 'json' }));
-    if (language) request.searchParams.set('lang', language.split('-')[0]!.toLowerCase());
+    const request = endpoint(url, path, { ...params, format: 'json' });
+    if (language) request.searchParams.set('lang', language.split(/[-_]/)[0]!.toLowerCase());
     if (apiKey) request.searchParams.set('apiKey', apiKey);
     const { results } = await getJson<{ results: GeoapifyResult[] }>('Geoapify', request, signal);
     return results.map(toPlace);
