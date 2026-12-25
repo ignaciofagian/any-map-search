@@ -1,5 +1,10 @@
 # any-map-search
 
+[![npm version](https://img.shields.io/npm/v/any-map-search)](https://www.npmjs.com/package/any-map-search)
+[![Demos](https://img.shields.io/github/deployments/ignaciofagian/any-map-search/github-pages?label=demos)](https://ignaciofagian.github.io/any-map-search/)
+[![Types included](https://img.shields.io/npm/types/any-map-search)](docs/api.md)
+[![License](https://img.shields.io/npm/l/any-map-search)](LICENSE)
+
 Address search for MapLibre, Leaflet and OpenLayers, with the geocoder you choose. For plain JavaScript and React.
 
 [Demos](https://ignaciofagian.github.io/any-map-search/) | [API](docs/api.md) | [React](docs/react.md) | [Write an adapter](docs/adapters.md)
