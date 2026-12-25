@@ -23,7 +23,8 @@ export function AddressSearch({ inline, className, locate, text, ...options }: A
     });
     if (hadFocus.current) box.input.focus();
     return () => {
-      hadFocus.current = document.activeElement === box.input;
+      const { activeElement } = box.element.getRootNode() as Document | ShadowRoot;
+      hadFocus.current = activeElement === box.input;
       box.destroy();
     };
   }, [search, isInline, locate]);
