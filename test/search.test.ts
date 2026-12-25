@@ -199,3 +199,115 @@ it('reports when the location is not available', async () => {
   await search.locate();
   expect(search.state.error?.name).toBe('LocationError');
 });
+
+it('gives the newest state last when a listener selects', async () => {
+  const search = createSearch({ provider: fakeProvider([house]) });
+  search.on('change', ({ results }) => {
+    if (results[0]) search.select(results[0]);
+  });
+  const later = vi.fn();
+  search.on('change', later);
+  search.query('downing');
+  await settle();
+  expect(search.state.selected).not.toBeNull();
+  expect(later.mock.lastCall?.[0]).toBe(search.state);
+});
+
+it('does not add a pin when a listener clears the selection', () => {
+  const map = fakeMap();
+  const search = createSearch({ provider: fakeProvider(), map });
+  search.on('change', ({ selected }) => selected && search.clear());
+  search.select({ ...house, accuracy: 'address', missingNumbers: [] });
+  expect(map.setPin).not.toHaveBeenCalled();
+});
+
+it('does not hide an error of the map', async () => {
+  const map = fakeMap();
+  map.show.mockImplementation(() => {
+    throw new Error('map');
+  });
+  const search = createSearch({ provider: withReverse(), map });
+  await expect(search.pick(house.position)).rejects.toThrow('map');
+});
+
+it('runs the other listeners when one fails', () => {
+  const errors: unknown[] = [];
+  vi.stubGlobal('queueMicrotask', (task: () => void) => {
+    try {
+      task();
+    } catch (error) {
+      errors.push(error);
+    }
+  });
+  const search = createSearch({ provider: fakeProvider() });
+  const later = vi.fn();
+  search.on('select', () => {
+    throw new Error('app');
+  });
+  search.on('select', later);
+  search.select({ ...house, accuracy: 'address', missingNumbers: [] });
+  vi.unstubAllGlobals();
+  expect(later).toHaveBeenCalledTimes(1);
+  expect(errors).toHaveLength(1);
+});
+
+it('does not keep the accuracy of a moved pin without a new address', async () => {
+  const map = fakeMap();
+  const provider = withReverse();
+  provider.reverse.mockRejectedValue(new Error('offline'));
+  const search = createSearch({ provider, map });
+  search.select({ ...house, accuracy: 'address', missingNumbers: [] });
+  search.confirm();
+  map.drag({ lng: 5, lat: 5 });
+  await settle();
+  expect(search.state).toMatchObject({ needsConfirmation: true, selected: { accuracy: 'street' } });
+});
+
+it('keeps the question about the pin in another map', () => {
+  const search = createSearch({ provider: fakeProvider() });
+  search.select({ ...street, accuracy: 'street', missingNumbers: ['600'] });
+  search.setMap(fakeMap());
+  expect(search.state.needsConfirmation).toBe(true);
+  search.confirm();
+  search.setMap(fakeMap());
+  expect(search.state.needsConfirmation).toBe(false);
+});
+
+it('reports a malformed answer of a provider', async () => {
+  const provider = fakeProvider();
+  provider.search.mockResolvedValue(null as never);
+  const search = createSearch({ provider });
+  const onError = vi.fn();
+  search.on('error', onError);
+  search.query('downing');
+  await settle();
+  expect(search.state.status).toBe('error');
+  expect(onError).toHaveBeenCalledTimes(1);
+});
+
+it('does not continue when a listener destroys the search', async () => {
+  const start = () => {
+    const map = fakeMap();
+    const provider = withReverse();
+    const search = createSearch({ provider, map });
+    search.on('change', () => search.destroy());
+    return { map, provider, search };
+  };
+  const typing = start();
+  typing.search.query('downing');
+  await settle();
+  expect(typing.provider.search).not.toHaveBeenCalled();
+  const picking = start();
+  await picking.search.pick(house.position);
+  expect(picking.map.setPin).not.toHaveBeenCalled();
+});
+
+it('keeps a confirmation made while the pin moves', async () => {
+  const map = fakeMap();
+  const search = createSearch({ provider: withReverse(), map });
+  search.select({ ...house, accuracy: 'address', missingNumbers: [] });
+  search.on('change', ({ needsConfirmation }) => needsConfirmation && search.confirm());
+  map.drag({ lng: 5, lat: 5 });
+  await settle();
+  expect(search.state.selected?.accuracy).toBe('confirmed');
+});
