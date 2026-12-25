@@ -1,6 +1,6 @@
 import type { Address, Bounds, PlaceKind, Provider, ProviderPlace } from '../core/types.js';
 import { compact, joinParts, streetLine } from './address.js';
-import { getJson } from './request.js';
+import { endpoint, getJson } from './request.js';
 
 export interface PhotonOptions {
   /** The public server is only for light use. */
@@ -32,7 +32,7 @@ interface PhotonFeature {
 
 function kindOf({ type, name, housenumber }: PhotonFeature['properties']): PlaceKind {
   if (type === 'street') return 'street';
-  if (type !== 'house') return 'area';
+  if (type !== 'house' && type !== 'other') return 'area';
   return housenumber && !name ? 'address' : 'poi';
 }
 
@@ -42,10 +42,10 @@ function toPlace(feature: PhotonFeature): ProviderPlace {
   const kind = kindOf(p);
   const street = kind === 'street' ? p.name : p.street;
   const line = streetLine(street, p.housenumber, p.countrycode);
-  const title = p.name ?? (line || joinParts(p.city, p.country));
+  const title = p.name || line || joinParts(p.city, p.country);
   const bounds: Bounds | undefined = p.extent && [p.extent[0], p.extent[3], p.extent[2], p.extent[1]];
   return {
-    id: `${p.osm_type}${p.osm_id}`,
+    id: p.osm_id ? `${p.osm_type}${p.osm_id}` : `${title}/${lng}/${lat}`,
     kind,
     title,
     subtitle: joinParts(line === title ? undefined : line, p.district, p.city, p.state, p.country),
@@ -71,11 +71,9 @@ export function photon(options: PhotonOptions = {}): Provider {
   const { url = 'https://photon.komoot.io', languages = ['en', 'de', 'fr'] } = options;
 
   const get = async (path: string, params: URLSearchParams, language: string | undefined, signal: AbortSignal) => {
-    const request = new URL(path, url.endsWith('/') ? url : `${url}/`);
-    const lang = language?.slice(0, 2).toLowerCase();
+    const lang = language?.split(/[-_]/)[0]!.toLowerCase();
     if (lang && languages.includes(lang)) params.set('lang', lang);
-    request.search = String(params);
-    const { features } = await getJson<{ features: PhotonFeature[] }>('Photon', request, signal);
+    const { features } = await getJson<{ features: PhotonFeature[] }>('Photon', endpoint(url, path, params), signal);
     return features.map(toPlace);
   };
 

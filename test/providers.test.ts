@@ -118,3 +118,26 @@ it('returns nothing where there are no addresses', async () => {
   answer({ results: [] });
   expect(await geoapify({ apiKey: 'k' }).reverse!({ position }, signal)).toBeNull();
 });
+
+it('accepts a proxy on the same site and ignores empty countries', async () => {
+  const fetch = answer({ results: [] });
+  await geoapify({ apiKey: '', url: '/api/geocode' }).search({ text: 'x', limit: 5, language: 'fil', countries: [] }, signal);
+  const url = fetch.mock.calls[0]![0];
+  expect(url.href).toContain(`${location.origin}/api/geocode/autocomplete?`);
+  expect(url.searchParams.get('lang')).toBe('fil');
+  expect(url.searchParams.has('filter')).toBe(false);
+});
+
+it('keeps the path and the query of a proxy', async () => {
+  const fetch = answer({ features: [] });
+  await photon({ url: 'https://proxy.test/geo?token=abc' }).search({ text: 'x', limit: 5 }, signal);
+  expect(String(fetch.mock.calls[0]![0])).toBe('https://proxy.test/geo/api/?token=abc&q=x&limit=5');
+});
+
+it('accepts Photon places without an id or with an empty name', async () => {
+  const feature = (city: string, lng: number) => ({ properties: { city, name: '' }, geometry: { coordinates: [lng, 0] } });
+  answer({ features: [feature('Oslo', 1), feature('Bergen', 2)] });
+  const places = await photon().search({ text: 'x', limit: 5 }, signal);
+  expect(places.map(({ title }) => title)).toEqual(['Oslo', 'Bergen']);
+  expect(new Set(places.map(({ id }) => id)).size).toBe(2);
+});
