@@ -8,10 +8,11 @@ export interface AddressSearchProps extends AddressSearchOptions, Pick<SearchBox
   className?: string;
 }
 
-export function AddressSearch({ inline, className, locate, text, ...options }: AddressSearchProps): ReactElement | null {
+export function AddressSearch({ inline, className, locate, text, ...options }: AddressSearchProps): ReactElement {
   const { search } = useAddressSearch(options);
   const container = useRef<HTMLDivElement>(null);
   const latestText = useRef(text);
+  const hadFocus = useRef(false);
   const isInline = inline || !options.map;
 
   useEffect(() => {
@@ -20,8 +21,12 @@ export function AddressSearch({ inline, className, locate, text, ...options }: A
       ...(locate && { locate }),
       ...(latestText.current && { text: latestText.current }),
     });
-    return () => box.destroy();
+    if (hadFocus.current) box.input.focus();
+    return () => {
+      hadFocus.current = document.activeElement === box.input;
+      box.destroy();
+    };
   }, [search, isInline, locate]);
 
-  return isInline ? createElement('div', { ref: container, className }) : null;
+  return createElement('div', isInline ? { ref: container, className } : { ref: container, hidden: true });
 }

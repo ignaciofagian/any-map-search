@@ -31,18 +31,24 @@ export function useAddressSearch(options: AddressSearchOptions): AddressSearchSt
   const getState = () => search.state;
   const state = useSyncExternalStore(subscribe, getState, getState);
 
+  const target = targetOf(map);
   useEffect(() => {
     latest.current = options;
     search.setSettings(options);
+    // The new provider may not be allowed on the old map.
+    if (provider.name !== search.provider.name && targetOf(search.map) !== target) search.setMap(null);
     search.setProvider(provider);
   });
 
-  const target = targetOf(map);
   useEffect(() => {
     if (targetOf(search.map) !== target) search.setMap(latest.current.map ?? null);
   }, [search, target]);
 
   useEffect(() => {
+    // Effects run again in StrictMode and Activity.
+    const { selected, status, query } = search.state;
+    if (selected && search.map) search.setMap(search.map);
+    else if (status === 'loading') search.query(query);
     const stops = [
       search.on('select', (place) => latest.current.onSelect?.(place)),
       search.on('confirm', (place) => latest.current.onConfirm?.(place)),
@@ -50,7 +56,7 @@ export function useAddressSearch(options: AddressSearchOptions): AddressSearchSt
     ];
     return () => {
       for (const stop of stops) stop();
-      search.clear();
+      search.destroy();
     };
   }, [search]);
 
