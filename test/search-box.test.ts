@@ -95,3 +95,108 @@ it('writes the address of a picked position', async () => {
   await search.pick(house.position);
   expect(box.input.value).toBe('10 Downing Street, London, United Kingdom');
 });
+
+it('follows changes made from code', async () => {
+  const { search, box, type } = await setup();
+  await type('downing');
+  search.select(search.state.results[0]!);
+  search.clear();
+  expect(box.input.value).toBe('');
+  search.query('main street');
+  expect(box.input.value).toBe('main street');
+});
+
+it('does not open the list when the user already left', async () => {
+  const { box } = await setup();
+  const other = document.createElement('input');
+  document.body.append(other);
+  box.input.focus();
+  box.input.value = 'downing';
+  box.input.dispatchEvent(new Event('input'));
+  other.focus();
+  await vi.advanceTimersByTimeAsync(300);
+  expect(box.input.getAttribute('aria-expanded')).toBe('false');
+  box.input.focus();
+  expect(box.input.getAttribute('aria-expanded')).toBe('true');
+});
+
+it('lets Escape close a dialog only when there is nothing to close or clear', async () => {
+  const { box, type, press } = await setup();
+  await type('downing');
+  expect(press('Escape')).toBe(false);
+  expect(box.input.value).toBe('downing');
+  expect(press('Escape')).toBe(false);
+  expect(box.input.value).toBe('');
+  expect(press('Escape')).toBe(true);
+});
+
+it('keeps the focus after confirming', async () => {
+  const { search, box } = await setup(withReverse());
+  await search.pick(house.position);
+  const confirm = box.element.querySelector<HTMLElement>('.ams-confirm')!;
+  confirm.focus();
+  confirm.click();
+  expect(document.activeElement).toBe(box.element);
+});
+
+it('stays destroyed when a listener destroys it', () => {
+  const search = createSearch({ provider: fakeProvider() });
+  search.on('change', () => box.destroy());
+  const box = createSearchBox(search, { container: document.body });
+  search.query('downing');
+  expect(box.element.isConnected).toBe(false);
+});
+
+it('shows the results of a search button outside the box', async () => {
+  const { search, box } = await setup({ ...fakeProvider(), autocomplete: false } as never);
+  const button = document.createElement('button');
+  document.body.append(button);
+  box.input.focus();
+  box.input.value = 'downing';
+  box.input.dispatchEvent(new Event('input'));
+  button.focus();
+  search.submit();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(box.input.getAttribute('aria-expanded')).toBe('true');
+});
+
+it('does not cover the next field with "No results"', async () => {
+  const { box } = await setup(fakeProvider([]));
+  const other = document.createElement('input');
+  document.body.append(other);
+  box.input.focus();
+  box.input.value = 'zzzz';
+  box.input.dispatchEvent(new Event('input'));
+  other.focus();
+  await vi.advanceTimersByTimeAsync(300);
+  const panel = box.element.querySelector<HTMLElement>('.ams-panel')!;
+  expect(panel.hidden).toBe(true);
+  box.input.focus();
+  expect(panel.hidden).toBe(false);
+});
+
+it('is emptied when its form is reset', () => {
+  const form = document.createElement('form');
+  document.body.append(form);
+  const search = createSearch({ provider: fakeProvider() });
+  const box = createSearchBox(search, { container: form });
+  search.select({ ...house, accuracy: 'address', missingNumbers: [] });
+  form.reset();
+  expect(search.state.selected).toBeNull();
+  expect(box.input.value).toBe('');
+});
+
+it('keeps the focus in a shadow root', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = host.attachShadow({ mode: 'open' });
+  const search = createSearch({ provider: withReverse(), map: fakeMap() });
+  const box = createSearchBox(search, { container: root as never });
+  await search.pick(house.position);
+  const confirm = box.element.querySelector<HTMLElement>('.ams-confirm')!;
+  confirm.focus();
+  confirm.click();
+  expect(root.activeElement).toBe(box.element);
+  box.element.blur();
+  expect(box.element.hasAttribute('tabindex')).toBe(false);
+});
