@@ -91,3 +91,27 @@ it('works with useGeographic of OpenLayers', () => {
   adapter.setPin({ lng: 13.4, lat: 52.52 }, () => {});
   expect(map.getOverlays().item(0).getPosition()?.[0]).toBeCloseTo(13.4);
 });
+
+it('leaves the pin below the search box on a small map', () => {
+  const map = new LeafletMap(container, { center: [0, 0], zoom: 3, zoomAnimation: false });
+  const adapter = leaflet(map);
+  const place = found({ ...house, position: { lng: 10, lat: 10 } });
+  const y = () => map.latLngToContainerPoint([10, 10]).y;
+  adapter.show(place);
+  expect(y()).toBeCloseTo(200, -1);
+  expect(map.getZoom()).toBe(17);
+  map.setView([0, 0], 3);
+  const unmount = adapter.mount(document.createElement('div'));
+  adapter.show(place);
+  expect(y()).toBeCloseTo(290, -1);
+  unmount();
+});
+
+it('does not click the map when the pin is clicked', () => {
+  const map = new LeafletMap(container, { center: [51.5, -0.12], zoom: 12 });
+  const onClick = vi.fn();
+  map.on('click', onClick);
+  leaflet(map).setPin({ lng: -0.12, lat: 51.5 }, () => {});
+  container.querySelector('.ams-pin')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect(onClick).not.toHaveBeenCalled();
+});

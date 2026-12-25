@@ -1,9 +1,11 @@
 import { Control, DivIcon, DomEvent, Marker, type Map } from 'leaflet';
 import type { MapAdapter, Position } from '../core/types.js';
 import { createPin, type PinOptions } from './pin.js';
+import { boundsOf, MAX_ZOOM, paddingOf } from './view.js';
 
 export function leaflet(map: Map, options: PinOptions = {}): MapAdapter {
   const { anchor = 'bottom' } = options;
+  let hasBox = false;
   let pin: Marker | undefined;
   let onMove: ((position: Position) => void) | undefined;
 
@@ -18,13 +20,15 @@ export function leaflet(map: Map, options: PinOptions = {}): MapAdapter {
         return null; // The map has no view yet.
       }
     },
-    show({ position, bounds }) {
-      if (bounds) {
-        const [west, south, east, north] = bounds;
-        map.fitBounds([[south, west], [north, east < west ? east + 360 : east]], { padding: [40, 40], maxZoom: 17 });
-      } else {
-        map.setView([position.lat, position.lng], 17);
-      }
+    show(place) {
+      const [west, south, east, north] = boundsOf(place);
+      const { x, y } = map.getSize();
+      const { top, right, bottom, left } = paddingOf(x, y, hasBox);
+      map.fitBounds([[south, west], [north, east]], {
+        paddingTopLeft: [left, top],
+        paddingBottomRight: [right, bottom],
+        maxZoom: MAX_ZOOM,
+      });
     },
     setPin(position, listener) {
       onMove = listener;
@@ -56,7 +60,11 @@ export function leaflet(map: Map, options: PinOptions = {}): MapAdapter {
       const control = new Control({ position: 'topleft' });
       control.onAdd = () => wrapper;
       control.addTo(map);
-      return () => void control.remove();
+      hasBox = true;
+      return () => {
+        hasBox = false;
+        control.remove();
+      };
     },
   };
 }

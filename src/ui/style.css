@@ -87,6 +87,11 @@
 .ams-pin { display: flex; width: max-content; color: #d1242f; cursor: grab; }
 .ams-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .ams-control { position: relative; z-index: 1; }
+.ams-control:focus-within { z-index: 2; }
 .ams-control.leaflet-control { z-index: 801; }
-.ams-ol-control { position: absolute; z-index: 1; top: 10px; left: 10px; }
-:has(> .ol-zoom) > .ams-ol-control { left: 48px; }
+.ams-control.leaflet-control:focus-within { z-index: 802; }
+.ams-ol-control { position: absolute; z-index: 1; top: 10px; left: 10px; max-width: calc(100% - 20px); }
+:has(> .ol-zoom) > .ams-ol-control { left: 48px; max-width: calc(100% - 58px); }
+/* Keeps the pin in place on right-to-left pages. */
+.leaflet-marker-icon > .ams-pin { position: absolute; top: 0; left: 0; }
+.ol-overlay-container:has(> .ams-pin) { left: 0; }
