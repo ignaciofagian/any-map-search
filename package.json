@@ -1,7 +1,6 @@
 {
   "name": "any-map-search",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "Address search for MapLibre, Leaflet and OpenLayers, with the geocoder you choose.",
   "keywords": [
     "geocoder",
@@ -59,7 +58,8 @@
     "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && node -e \"fs.copyFileSync('src/ui/style.css','dist/style.css')\"",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build:demo": "vite build demo"
+    "build:demo": "vite build demo",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "peerDependencies": {
     "leaflet": ">=1.9",
