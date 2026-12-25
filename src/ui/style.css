@@ -12,6 +12,7 @@
   font: 14px/1.4 system-ui, sans-serif;
 }
 .ams-box *, .ams-box *::before { box-sizing: border-box; }
+.ams-box:focus { outline: none; }
 .ams-box [hidden] { display: none; }
 .ams-field { position: relative; }
 .ams-input {

@@ -67,10 +67,12 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
   const listId = `ams-list-${++boxes}`;
   let active = -1;
   let open = false;
+  let hasLeft = false;
+  let isDestroyed = false;
   let mountedOn: MapAdapter | null = null;
   let unmount: (() => void) | undefined;
 
-  const element = make('div', 'ams-box');
+  const element = make('div', 'ams-box', { tabindex: '-1' });
   const input = make('input', 'ams-input', {
     type: 'text',
     role: 'combobox',
@@ -145,10 +147,16 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
 
   let shown: SearchState | undefined;
 
-  const render = (state: SearchState) => {
+  const render = () => {
+    if (isDestroyed) return;
+    const { state } = search;
     mount();
     element.classList.toggle('ams-loading', state.status === 'loading');
-    if (state.selected && state.selected !== shown?.selected) input.value = labelOf(state.selected);
+    if (state.selected) {
+      if (state.selected !== shown?.selected) input.value = labelOf(state.selected);
+    } else if ((shown?.selected || state.query !== shown?.query) && input.value !== state.query) {
+      input.value = state.query;
+    }
     clear.hidden = input.value === '';
     locate.hidden = !options.locate || !search.provider.reverse || input.value !== '';
     if (state.results !== shown?.results) list.replaceChildren(...state.results.map(createOption));
@@ -172,20 +180,26 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
       }),
     );
     if (state.status !== shown?.status || state.results !== shown?.results) {
-      setOpen(state.status === 'ready' || state.status === 'error');
+      const isDone = state.status === 'ready' || state.status === 'error';
+      setOpen(isDone && !(hasLeft && state.results.length > 0));
     }
     pinBar.hidden = !state.needsConfirmation;
     accept.disabled = state.status === 'loading';
     question.textContent = state.needsConfirmation ? text.adjustPin(state.selected?.missingNumbers ?? []) : '';
+    // Hiding the button in use would lose the focus.
+    if (element.contains(document.activeElement?.closest('[hidden]') ?? null)) element.focus({ preventScroll: true });
     shown = state;
   };
 
   input.addEventListener('input', () => search.query(input.value));
   input.addEventListener('focus', () => {
+    hasLeft = false;
     if (search.state.results.length > 0) setOpen(true);
   });
   element.addEventListener('focusout', ({ relatedTarget }) => {
-    if (!element.contains(relatedTarget as Node | null)) setOpen(false);
+    if (element.contains(relatedTarget as Node | null)) return;
+    hasLeft = true;
+    setOpen(false);
   });
   input.addEventListener('keydown', (event) => {
     if (event.isComposing) return;
@@ -204,7 +218,9 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
       event.preventDefault();
       if (results.length > 0) setOpen(true);
       else search.submit();
-    } else if (event.key === 'Escape') {
+    } else if (event.key === 'Escape' && (open || input.value)) {
+      event.preventDefault();
+      event.stopPropagation();
       if (open) setOpen(false);
       else clear.click();
     }
@@ -212,21 +228,20 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
   clear.addEventListener('mousedown', (event) => event.preventDefault());
   attribution.addEventListener('mousedown', (event) => event.preventDefault());
   clear.addEventListener('click', () => {
-    input.value = '';
     search.clear();
     input.focus();
   });
   locate.addEventListener('click', () => void search.locate());
   accept.addEventListener('click', () => search.confirm());
 
-  input.value = search.state.query;
   const stop = search.on('change', render);
-  render(search.state);
+  render();
 
   return {
     element,
     input,
     destroy() {
+      isDestroyed = true;
       stop();
       unmount?.();
       element.remove();

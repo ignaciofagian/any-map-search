@@ -97,8 +97,8 @@ It returns `element`, `input` and `destroy()`. `box.destroy()` does not destroy 
 | Key | |
 | --- | --- |
 | Up and Down | Move through the results |
-| Enter | Selects the highlighted result, or searches |
-| Escape | Closes the results, then clears the text |
+| Enter | Selects the highlighted result. Without one, highlights the first, or searches if there are no results |
+| Escape | Closes the results, then clears the text. After that it reaches the page, for example to close a dialog |
 
 ### Texts
 
