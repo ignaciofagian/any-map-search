@@ -27,7 +27,7 @@ It has the [options of createSearch](api.md#options) as props, and these:
 | `locate` | `boolean` | `false` | Adds a button to use the location of the user |
 | `text` | `Partial<SearchBoxText>` | English | [Texts](api.md#texts). Read once: to change the language, change the `key` too |
 
-You can create the provider and the map adapter inside the component, without `useMemo`.
+You can create the provider and the map adapter inside the component, without `useMemo`. If you wrote the adapter, give it a [`target`](adapters.md#maps).
 
 ### With react-leaflet
 
@@ -55,7 +55,10 @@ function MyMap() {
   useEffect(() => {
     const created = new Map({ container: container.current!, style });
     setMap(created);
-    return () => created.remove();
+    return () => {
+      setMap(null);
+      created.remove();
+    };
   }, []);
 
   return (
@@ -106,4 +109,14 @@ Show the `attribution` of the provider next to your results, as its terms ask.
 
 ## Next.js
 
-The import is marked with `'use client'`, and it renders on the server without a map. Map libraries need the browser: load the component that has the map with `next/dynamic` and `ssr: false`.
+Use it in your own component with `'use client'`, because a server component cannot pass it a provider or a function. It renders on the server without a map.
+
+Map libraries need the browser. Load the component that has the map from another client component:
+
+```tsx
+'use client';
+
+import dynamic from 'next/dynamic';
+
+const MyMap = dynamic(() => import('./my-map'), { ssr: false });
+```

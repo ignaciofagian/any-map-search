@@ -323,6 +323,7 @@ export function createSearch(options: SearchOptions): Search {
     destroy() {
       cancel();
       map?.removePin();
+      if (state.selected) state = { ...state, status: 'idle' };
       for (const set of Object.values(listeners)) set.clear();
     },
   };

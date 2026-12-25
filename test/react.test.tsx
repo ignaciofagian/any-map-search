@@ -1,5 +1,5 @@
 import { Map as LeafletMap } from 'leaflet';
-import { act, StrictMode, useEffect, useState, type ReactNode } from 'react';
+import { act, Activity, StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { MapContainer, useMap } from 'react-leaflet';
@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Provider } from '../src/core/types.js';
 import { leaflet } from '../src/maps/leaflet.js';
 import { AddressSearch, useAddressSearch } from '../src/react/index.js';
-import { fakeMap, fakeProvider, street } from './helpers.js';
+import { fakeMap, fakeProvider, street, withReverse } from './helpers.js';
 
 let root: Root;
 let container: HTMLElement;
@@ -133,4 +133,43 @@ it('gives the state to build another interface', async () => {
 
 it('renders on the server', () => {
   expect(renderToString(<AddressSearch provider={fakeProvider()} className="field" />)).toBe('<div class="field"></div>');
+});
+
+const onlyOn = (name: string, map: string) => ({ ...fakeProvider(), name, allowedMaps: [map] });
+
+it('changes the provider and the map together', async () => {
+  await render(<AddressSearch provider={onlyOn('A', 'a')} map={fakeMap('a')} />);
+  await render(<AddressSearch provider={onlyOn('B', 'b')} map={fakeMap('b')} />);
+  expect(document.querySelectorAll('.ams-box')).toHaveLength(1);
+});
+
+it('keeps the address when Activity hides and shows it', async () => {
+  const map = fakeMap();
+  const app = (mode: 'visible' | 'hidden') => (
+    <Activity mode={mode}>
+      <AddressSearch provider={withReverse()} map={map} />
+    </Activity>
+  );
+  await render(app('visible'));
+  await type('treinta y tres 600');
+  await clickFirst();
+  const address = input().value;
+  await act(async () => {
+    map.drag({ lng: 1, lat: 1 });
+    root.render(<StrictMode>{app('hidden')}</StrictMode>);
+  });
+  await render(app('visible'));
+  expect(address).toContain('Treinta y Tres');
+  expect(input().value).not.toBe('');
+  expect(map.setPin.mock.lastCall?.[0]).toEqual({ lng: 1, lat: 1 });
+  expect(document.querySelector<HTMLButtonElement>('.ams-confirm')!.disabled).toBe(false);
+});
+
+it('keeps the focus when the map is ready', async () => {
+  const provider = fakeProvider();
+  await render(<AddressSearch provider={provider} map={null} />);
+  input().focus();
+  await type('treinta');
+  await render(<AddressSearch provider={provider} map={fakeMap()} />);
+  expect(document.activeElement).toBe(input());
 });
