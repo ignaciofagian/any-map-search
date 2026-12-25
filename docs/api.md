@@ -40,7 +40,7 @@ Results near the center of the map come first, if the provider supports it.
 | `select(place)` | Selects a result and shows it on the map |
 | `pick(position)` | Selects the address of a position |
 | `locate()` | Selects the address where the user is. The browser asks for permission |
-| `confirm()` | Accepts the position of the pin |
+| `confirm()` | Accepts the position of the pin. While `status` is `loading`, the address is still the previous one |
 | `clear()` | Removes the text, the results and the pin |
 | `setProvider(provider)` | Changes the provider and keeps the text. One with the same `name` also keeps the results |
 | `setMap(map \| null)` | Changes the map and keeps the selection |
@@ -153,7 +153,7 @@ When the pin moves, the address is updated with the closest one:
 
 - The house number is used only if the house is less than 50 meters away.
 - If the user typed a number that was not found, it stays in `missingNumbers` and is not replaced with the one next door.
-- If the provider fails, the new position is kept with the previous address.
+- If the provider fails, the new position is kept with the previous address, but it is no longer exact.
 
 ## Maps
 

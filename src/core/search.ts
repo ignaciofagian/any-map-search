@@ -90,11 +90,22 @@ export function createSearch(options: SearchOptions): Search {
   let state = EMPTY;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let request: AbortController | undefined;
+  let isPinInDoubt = false;
 
   checkMap(provider, map);
 
   const emit = <K extends keyof SearchEvents>(event: K, value: SearchEvents[K]) => {
-    for (const listener of [...listeners[event]]) listener(value);
+    for (const listener of [...listeners[event]]) {
+      // A listener can change the state again: the others already have the new one.
+      if (event === 'change' && value !== state) return;
+      try {
+        listener(value);
+      } catch (error) {
+        queueMicrotask(() => {
+          throw error;
+        });
+      }
+    }
   };
 
   const update = (changes: Partial<SearchState>) => {
@@ -117,18 +128,26 @@ export function createSearch(options: SearchOptions): Search {
     cancel();
     const current = new AbortController();
     request = current;
+    let result: T;
     try {
-      const result = await task(current.signal);
-      if (request !== current) return;
-      request = undefined;
-      done(result);
+      result = await task(current.signal);
     } catch (cause) {
       if (request !== current) return;
       request = undefined;
       const error = cause instanceof Error ? cause : new Error(String(cause));
       failed(error);
       emit('error', error);
+      return;
     }
+    if (request !== current) return;
+    request = undefined;
+    done(result);
+  };
+
+  const needsConfirmation = (place: Place | null): boolean => {
+    const { confirmPin = 'auto' } = settings;
+    if (!map || !place || place.accuracy === 'confirmed' || confirmPin === 'never') return false;
+    return confirmPin === 'always' || isPinInDoubt;
   };
 
   const showError = (error: Error) => update({ status: 'error', results: [], error });
@@ -164,13 +183,15 @@ export function createSearch(options: SearchOptions): Search {
     const before = state.selected;
     if (!before) return;
     const position = wrap(moved);
-    const selected = moveTo(before, position);
-    const needsConfirmation = settings.confirmPin !== 'never';
+    const accuracy = before.address.street ? 'street' : 'area';
+    const selected: Place = { ...moveTo(before, position), accuracy };
+    isPinInDoubt = true;
+    const changes = { selected, needsConfirmation: needsConfirmation(selected) };
     if (!provider.reverse) {
-      update({ selected, needsConfirmation });
+      update(changes);
       return;
     }
-    update({ status: 'loading', selected, needsConfirmation });
+    update({ status: 'loading', ...changes });
     const { missingNumbers } = before;
     void run(
       (signal) => reverse(position, signal),
@@ -183,15 +204,16 @@ export function createSearch(options: SearchOptions): Search {
   };
 
   const choose = (place: Place, askToConfirm: boolean) => {
-    const { confirmPin = 'auto' } = settings;
     cancel();
+    isPinInDoubt = askToConfirm;
     update({
       status: 'idle',
       results: [],
       selected: place,
       error: null,
-      needsConfirmation: map !== null && confirmPin !== 'never' && (confirmPin === 'always' || askToConfirm),
+      needsConfirmation: needsConfirmation(place),
     });
+    if (state.selected !== place) return;
     map?.show(place);
     map?.setPin(place.position, onPinMoved);
     emit('select', place);
@@ -281,7 +303,7 @@ export function createSearch(options: SearchOptions): Search {
         map?.show(state.selected);
         map?.setPin(state.selected.position, onPinMoved);
       }
-      update(map ? {} : { needsConfirmation: false });
+      update({ needsConfirmation: needsConfirmation(state.selected) });
     },
     setSettings(next) {
       settings = next;
