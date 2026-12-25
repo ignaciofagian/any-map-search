@@ -1,0 +1,1 @@
+import{a,o}from"./request-DIW0Aksl.js";import{t}from"./photon-CGDzQ8pE.js";import{i,n,r,t as e}from"./maplibre-Bkdi2Vcs.js";import{n as s}from"./pin-BxauVUdB.js";i(n);var c=new r({container:`map`,style:`https://tiles.openfreemap.org/styles/liberty`,center:[-.12,51.5],zoom:11}),l=o({provider:t(),map:e(c)});a(l,{locate:!0}),l.on(`select`,s),l.on(`confirm`,s);
