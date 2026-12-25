@@ -272,3 +272,42 @@ it('keeps the question about the pin in another map', () => {
   search.setMap(fakeMap());
   expect(search.state.needsConfirmation).toBe(false);
 });
+
+it('reports a malformed answer of a provider', async () => {
+  const provider = fakeProvider();
+  provider.search.mockResolvedValue(null as never);
+  const search = createSearch({ provider });
+  const onError = vi.fn();
+  search.on('error', onError);
+  search.query('downing');
+  await settle();
+  expect(search.state.status).toBe('error');
+  expect(onError).toHaveBeenCalledTimes(1);
+});
+
+it('does not continue when a listener destroys the search', async () => {
+  const start = () => {
+    const map = fakeMap();
+    const provider = withReverse();
+    const search = createSearch({ provider, map });
+    search.on('change', () => search.destroy());
+    return { map, provider, search };
+  };
+  const typing = start();
+  typing.search.query('downing');
+  await settle();
+  expect(typing.provider.search).not.toHaveBeenCalled();
+  const picking = start();
+  await picking.search.pick(house.position);
+  expect(picking.map.setPin).not.toHaveBeenCalled();
+});
+
+it('keeps a confirmation made while the pin moves', async () => {
+  const map = fakeMap();
+  const search = createSearch({ provider: withReverse(), map });
+  search.select({ ...house, accuracy: 'address', missingNumbers: [] });
+  search.on('change', ({ needsConfirmation }) => needsConfirmation && search.confirm());
+  map.drag({ lng: 5, lat: 5 });
+  await settle();
+  expect(search.state.selected?.accuracy).toBe('confirmed');
+});

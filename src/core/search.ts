@@ -91,6 +91,7 @@ export function createSearch(options: SearchOptions): Search {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let request: AbortController | undefined;
   let isPinInDoubt = false;
+  let turn = 0;
 
   checkMap(provider, map);
 
@@ -108,12 +109,16 @@ export function createSearch(options: SearchOptions): Search {
     }
   };
 
-  const update = (changes: Partial<SearchState>) => {
+  /** Returns `false` when a listener started something else. */
+  const update = (changes: Partial<SearchState>): boolean => {
+    const current = turn;
     state = { ...state, ...changes };
     emit('change', state);
+    return turn === current;
   };
 
   const cancel = () => {
+    turn++;
     clearTimeout(timer);
     request?.abort();
     request = undefined;
@@ -163,12 +168,12 @@ export function createSearch(options: SearchOptions): Search {
       ...(near && { near }),
     };
     void run(
-      (signal) => provider.search(query, signal),
-      (found) => {
+      async (signal) => {
+        const found = await provider.search(query, signal);
         const results = found.map((place) => ({ ...place, ...assess(text, place) }));
-        results.sort((a, b) => Number(b.accuracy === 'address') - Number(a.accuracy === 'address'));
-        update({ status: 'ready', results });
+        return results.sort((a, b) => Number(b.accuracy === 'address') - Number(a.accuracy === 'address'));
       },
+      (results) => update({ status: 'ready', results }),
       showError,
     );
   };
@@ -191,12 +196,14 @@ export function createSearch(options: SearchOptions): Search {
       update(changes);
       return;
     }
-    update({ status: 'loading', ...changes });
+    if (!update({ status: 'loading', ...changes })) return;
     const { missingNumbers } = before;
     void run(
-      (signal) => reverse(position, signal),
-      (found) => {
-        const place = found && describe(found, position, missingNumbers.length === 0);
+      async (signal) => {
+        const found = await reverse(position, signal);
+        return found && describe(found, position, missingNumbers.length === 0);
+      },
+      (place) => {
         update({ status: 'idle', ...(place && { selected: { ...place, accuracy: place.kind, missingNumbers } }) });
       },
       () => update({ status: 'idle' }),
@@ -206,22 +213,23 @@ export function createSearch(options: SearchOptions): Search {
   const choose = (place: Place, askToConfirm: boolean) => {
     cancel();
     isPinInDoubt = askToConfirm;
-    update({
+    const isCurrent = update({
       status: 'idle',
       results: [],
       selected: place,
       error: null,
       needsConfirmation: needsConfirmation(place),
     });
-    if (state.selected !== place) return;
+    if (!isCurrent) return;
     map?.show(place);
     map?.setPin(place.position, onPinMoved);
     emit('select', place);
   };
 
   const selectPosition = (getPosition: () => Promise<Position>) => {
+    cancel();
     map?.removePin();
-    update({ ...EMPTY, status: 'loading' });
+    if (!update({ ...EMPTY, status: 'loading' })) return Promise.resolve();
     return run(
       async (signal) => {
         const position = wrap(await getPosition());
@@ -257,13 +265,13 @@ export function createSearch(options: SearchOptions): Search {
         update({ ...EMPTY, query: text });
         return;
       }
-      update({ ...EMPTY, query: text, status: 'loading' });
+      if (!update({ ...EMPTY, query: text, status: 'loading' })) return;
       timer = setTimeout(() => find(trimmed), debounce);
     },
     submit() {
       const text = state.query.trim();
       if (!text || state.selected || request) return;
-      update({ status: 'loading', results: [], error: null });
+      if (!update({ status: 'loading', results: [], error: null })) return;
       find(text);
     },
     select(place) {
