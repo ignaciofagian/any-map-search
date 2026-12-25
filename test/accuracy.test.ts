@@ -82,3 +82,50 @@ it('does not take a state for the city with the same name', () => {
   expect(assess('defensa 1000, aldo bonzi, buenos aires', inCity('Aldo Bonzi')).accuracy).toBe('address');
   expect(assess('defensa 1000, buenos aires', inCity('Ciudad Autónoma de Buenos Aires')).accuracy).toBe('address');
 });
+
+const built = (street: string, houseNumber: string, city: string) => ({
+  ...house,
+  title: `${houseNumber} ${street}`,
+  subtitle: city,
+  address: { houseNumber, street, city },
+});
+
+it.each([
+  ['100 N Main St, Springfield', 'South Main Street', '100', 'Springfield'],
+  ['1200 E Street Northwest, Washington', 'Kirby Street Northwest', '1200', 'Washington'],
+  ['500 Pine Street NW, Atlanta', 'Pine Street Northeast', '500', 'Atlanta'],
+  ['Calle Delgado 10, Madrid', 'Calle de Goya', '10', 'Madrid'],
+  ['10 Park Street, London', 'Parker Street', '10', 'London'],
+  ['10 Churchill Street, London', 'Church Street', '10', 'London'],
+  ['10 London Road, Croydon', 'Croydon Road', '10', 'London'],
+  ['Calle Toledo 10, Madrid', 'Calle de Madrid', '10', 'Toledo'],
+  ['18 de Julio, Montevideo', 'Avenida 18 de Julio', '18', 'Montevideo'],
+  ['Carrera 7 26-20, Bogota', 'Carrera 26', '7-20', 'Bogotá'],
+  ['राम मार्ग 10', 'रमा मार्ग', '10', 'दिल्ली'],
+  ['Calle Mayor, Madrid', 'Calle Mayor', '-', 'Madrid'],
+])('does not take %s for %s %s', (query, street, houseNumber, city) => {
+  expect(assess(query, built(street, houseNumber, city)).accuracy).toBe('street');
+});
+
+it.each([
+  ['100 N Main St, Springfield', 'North Main Street', '100', 'Springfield'],
+  ['1200 E St NW, Washington', 'E Street Northwest', '1200', 'Washington'],
+  ['18 de Julio 1234, Montevideo', 'Avenida 18 de Julio', '1234', 'Montevideo'],
+  ['Carrera 7 26-20, Bogota', 'Carrera 7', '26-20', 'Bogotá'],
+  ['شارع النيل ١٠', 'شارع النيل', '10', 'القاهرة'],
+  ['Norrebrogade 10', 'Nørrebrogade', '10', 'København'],
+  ['Friedrichstr. 43, Berlin', 'Friedrichstraße', '43', 'Berlin'],
+  ['Madrid, Gran Via 28', 'Gran Vía', '28', 'Madrid'],
+  ['221B Baker Street London', 'Baker Street', '221B', 'London'],
+  ['10 Downing St SW1A 2AA', 'Downing Street', '10', 'London SW1A 2AA'],
+])('takes %s for %s %s', (query, street, houseNumber, city) => {
+  expect(assess(query, built(street, houseNumber, city))).toEqual({ accuracy: 'address', missingNumbers: [] });
+});
+
+it('reports a house number that is also in the street or the postcode', () => {
+  const mitre = { ...street, title: 'Mitre', address: { street: 'Mitre', city: 'Olivos', postcode: '1636' } };
+  expect(assess('Mitre 1636, Olivos', mitre).missingNumbers).toEqual(['1636']);
+  expect(assess('Mitre, 1636 Olivos', mitre).missingNumbers).toEqual([]);
+  const julio = { ...street, title: '18 de Julio', address: { street: '18 de Julio' } };
+  expect(assess('18 de Julio 18', julio).missingNumbers).toEqual(['18']);
+});
