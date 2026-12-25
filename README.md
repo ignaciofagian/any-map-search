@@ -10,7 +10,7 @@ Address search for MapLibre, Leaflet and OpenLayers, with the geocoder you choos
 - **Tells you how exact a result is.** If a house number is not in the data, the user can move the pin instead of getting a wrong address.
 - **Works both ways.** From text to a position, and from a position to an address.
 - **Accessible.** Keyboard navigation and screen reader support, with texts you can translate.
-- **Small.** About 5 KB compressed with one provider and one map, without dependencies of its own.
+- **Small.** About 8 KB compressed with one provider and one map, without dependencies of its own.
 - **Typed.** Written in TypeScript.
 
 ## Install
