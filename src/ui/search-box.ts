@@ -219,6 +219,7 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
   locate.addEventListener('click', () => void search.locate());
   accept.addEventListener('click', () => search.confirm());
 
+  input.value = search.state.query;
   const stop = search.on('change', render);
   render(search.state);
 

@@ -9,6 +9,7 @@ export function maplibre(map: Map, options: PinOptions = {}): MapAdapter {
 
   return {
     name: 'maplibre',
+    target: map,
     getCenter() {
       const { lng, lat } = map.getCenter();
       return { lng, lat };

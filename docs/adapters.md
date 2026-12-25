@@ -65,6 +65,7 @@ export function myMap(map): MapAdapter {
 | Property | |
 | --- | --- |
 | `name` | Compared with `allowedMaps` |
+| `target` | Optional. The map itself, so React knows that two adapters are of the same map |
 | `getCenter()` | Position used to put closer results first |
 | `show(place)` | Moves the map to the place |
 | `setPin(position, onMove)` | Adds the pin, or moves it if there is one. Call `onMove` when the user drops it |

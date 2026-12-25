@@ -1,8 +1,8 @@
 # any-map-search
 
-Address search for MapLibre, Leaflet and OpenLayers, with the geocoder you choose.
+Address search for MapLibre, Leaflet and OpenLayers, with the geocoder you choose. For plain JavaScript and React.
 
-[Demos](https://ignaciofagian.github.io/any-map-search/) | [API](docs/api.md) | [Write an adapter](docs/adapters.md)
+[Demos](https://ignaciofagian.github.io/any-map-search/) | [API](docs/api.md) | [React](docs/react.md) | [Write an adapter](docs/adapters.md)
 
 ![A search for "999 Abbey Road, London". The street was found but the number was not, so the box asks to move the pin.](docs/screenshot.jpg)
 
@@ -61,6 +61,33 @@ import { openlayers } from 'any-map-search/openlayers';
 const search = createSearch({ provider: photon(), map: openlayers(map) });
 ```
 
+### React
+
+```tsx
+import { photon } from 'any-map-search';
+import { maplibre } from 'any-map-search/maplibre';
+import { AddressSearch } from 'any-map-search/react';
+import 'any-map-search/style.css';
+import { Map, useMap } from 'react-map-gl/maplibre';
+
+function MapSearch() {
+  const { current: map } = useMap();
+  return (
+    <AddressSearch
+      provider={photon()}
+      map={map && maplibre(map.getMap())}
+      onSelect={(place) => console.log(place.address)}
+    />
+  );
+}
+
+<Map mapStyle="https://tiles.openfreemap.org/styles/liberty">
+  <MapSearch />
+</Map>;
+```
+
+Without `map` it is a field for your forms. There is also a [hook](docs/react.md#useaddresssearch) to build your own interface.
+
 ### Without a map
 
 ```ts
@@ -76,6 +103,7 @@ createSearchBox(search, { container: document.querySelector('#address') });
 | [MapLibre](https://ignaciofagian.github.io/any-map-search/maplibre/) | Photon and the location button | [main.ts](demo/maplibre/main.ts) |
 | [Leaflet](https://ignaciofagian.github.io/any-map-search/leaflet/) | Nominatim and a custom pin | [main.ts](demo/leaflet/main.ts) |
 | [OpenLayers](https://ignaciofagian.github.io/any-map-search/openlayers/) | Some countries only, with custom texts | [main.ts](demo/openlayers/main.ts) |
+| [React](https://ignaciofagian.github.io/any-map-search/react/) | The component with react-map-gl | [main.tsx](demo/react/main.tsx) |
 | [Form](https://ignaciofagian.github.io/any-map-search/form/) | Filling in an address form | [main.ts](demo/form/main.ts) |
 
 ## Providers

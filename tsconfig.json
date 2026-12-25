@@ -18,13 +18,17 @@
       "any-map-search": [
         "./src/index.ts"
       ],
+      "any-map-search/react": [
+        "./src/react/index.ts"
+      ],
       "any-map-search/style.css": [
         "./src/ui/style.css"
       ],
       "any-map-search/*": [
         "./src/maps/*.ts"
       ]
-    }
+    },
+    "jsx": "react-jsx"
   },
   "include": [
     "src",

@@ -2,9 +2,7 @@ import { assess } from './accuracy.js';
 import { currentPosition, describe, moveTo } from './location.js';
 import type { MapAdapter, Place, Position, Provider } from './types.js';
 
-export interface SearchOptions {
-  provider: Provider;
-  map?: MapAdapter;
+export interface SearchSettings {
   debounce?: number;
   minLength?: number;
   limit?: number;
@@ -14,6 +12,11 @@ export interface SearchOptions {
   searchWhileTyping?: boolean;
   /** `auto` asks only when the typed address was not found. */
   confirmPin?: 'auto' | 'always' | 'never';
+}
+
+export interface SearchOptions extends SearchSettings {
+  provider: Provider;
+  map?: MapAdapter;
 }
 
 export interface SearchState {
@@ -48,6 +51,8 @@ export interface Search {
   clear(): void;
   setProvider(provider: Provider): void;
   setMap(map: MapAdapter | null): void;
+  /** Used from the next search on. */
+  setSettings(settings: SearchSettings): void;
   on<K extends keyof SearchEvents>(event: K, listener: (value: SearchEvents[K]) => void): () => void;
   destroy(): void;
 }
@@ -73,14 +78,13 @@ function checkMap(provider: Provider, map: MapAdapter | null): void {
 }
 
 export function createSearch(options: SearchOptions): Search {
-  const { debounce = 300, minLength = 3, limit = 5, language, countries } = options;
-  const { searchWhileTyping = true, confirmPin = 'auto' } = options;
   const listeners: { [K in keyof SearchEvents]: Set<(value: SearchEvents[K]) => void> } = {
     change: new Set(),
     select: new Set(),
     confirm: new Set(),
     error: new Set(),
   };
+  let settings: SearchSettings = options;
   let provider = options.provider;
   let map = options.map ?? null;
   let state = EMPTY;
@@ -130,6 +134,7 @@ export function createSearch(options: SearchOptions): Search {
   const showError = (error: Error) => update({ status: 'error', results: [], error });
 
   const find = (text: string) => {
+    const { limit = 5, language, countries } = settings;
     const near = map && wrap(map.getCenter());
     const query = {
       text,
@@ -151,6 +156,7 @@ export function createSearch(options: SearchOptions): Search {
 
   const reverse = async (position: Position, signal: AbortSignal) => {
     if (!provider.reverse) throw new Error(`${provider.name} cannot find the address of a position`);
+    const { language } = settings;
     return provider.reverse({ position, ...(language && { language }) }, signal);
   };
 
@@ -159,7 +165,7 @@ export function createSearch(options: SearchOptions): Search {
     if (!before) return;
     const position = wrap(moved);
     const selected = moveTo(before, position);
-    const needsConfirmation = confirmPin !== 'never';
+    const needsConfirmation = settings.confirmPin !== 'never';
     if (!provider.reverse) {
       update({ selected, needsConfirmation });
       return;
@@ -177,6 +183,7 @@ export function createSearch(options: SearchOptions): Search {
   };
 
   const choose = (place: Place, askToConfirm: boolean) => {
+    const { confirmPin = 'auto' } = settings;
     cancel();
     update({
       status: 'idle',
@@ -219,6 +226,7 @@ export function createSearch(options: SearchOptions): Search {
       return map;
     },
     query(text) {
+      const { searchWhileTyping = true, minLength = 3, debounce = 300 } = settings;
       cancel();
       map?.removePin();
       const trimmed = text.trim();
@@ -256,6 +264,10 @@ export function createSearch(options: SearchOptions): Search {
     },
     setProvider(next) {
       checkMap(next, map);
+      if (next.name === provider.name) {
+        provider = next;
+        return;
+      }
       cancel();
       map?.removePin();
       provider = next;
@@ -270,6 +282,9 @@ export function createSearch(options: SearchOptions): Search {
         map?.setPin(state.selected.position, onPinMoved);
       }
       update(map ? {} : { needsConfirmation: false });
+    },
+    setSettings(next) {
+      settings = next;
     },
     on(event, listener) {
       listeners[event].add(listener);

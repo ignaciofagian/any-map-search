@@ -9,6 +9,7 @@ export function leaflet(map: Map, options: PinOptions = {}): MapAdapter {
 
   return {
     name: 'leaflet',
+    target: map,
     getCenter() {
       const { lng, lat } = map.getCenter();
       return { lng, lat };

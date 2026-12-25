@@ -36,6 +36,7 @@ export function openlayers(map: Map, options: PinOptions = {}): MapAdapter {
 
   return {
     name: 'openlayers',
+    target: map,
     getCenter() {
       const [lng = 0, lat = 0] = toLonLat(map.getView().getCenter() ?? [0, 0], projection());
       return { lng, lat };

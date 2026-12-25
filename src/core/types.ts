@@ -82,6 +82,8 @@ export interface Provider {
 
 export interface MapAdapter {
   name: string;
+  /** The map itself. Two adapters of the same map are the same for React. */
+  target?: unknown;
   getCenter(): Position;
   show(place: ProviderPlace): void;
   setPin(position: Position, onMove: (position: Position) => void): void;

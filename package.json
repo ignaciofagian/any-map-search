@@ -14,7 +14,8 @@
     "openlayers",
     "photon",
     "nominatim",
-    "geoapify"
+    "geoapify",
+    "react"
   ],
   "homepage": "https://ignaciofagian.github.io/any-map-search/",
   "repository": {
@@ -48,6 +49,10 @@
       "types": "./dist/maps/openlayers.d.ts",
       "import": "./dist/maps/openlayers.js"
     },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "import": "./dist/react/index.js"
+    },
     "./style.css": "./dist/style.css"
   },
   "engines": {
@@ -64,7 +69,8 @@
   "peerDependencies": {
     "leaflet": ">=1.9",
     "maplibre-gl": ">=4",
-    "ol": ">=9"
+    "ol": ">=9",
+    "react": ">=18"
   },
   "peerDependenciesMeta": {
     "leaflet": {
@@ -75,15 +81,24 @@
     },
     "ol": {
       "optional": true
+    },
+    "react": {
+      "optional": true
     }
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.23",
     "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "jsdom": "^29.1.1",
     "leaflet": "^1.9.4",
     "maplibre-gl": "^6.23.1",
     "ol": "^10.11.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-leaflet": "^5.0.0",
+    "react-map-gl": "^8.2.0",
     "typescript": "~5.9.3",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

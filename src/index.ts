@@ -1,5 +1,5 @@
 export { createSearch } from './core/search.js';
-export type { Search, SearchEvents, SearchOptions, SearchState } from './core/search.js';
+export type { Search, SearchEvents, SearchOptions, SearchSettings, SearchState } from './core/search.js';
 export { createSearchBox } from './ui/search-box.js';
 export type { SearchBox, SearchBoxOptions, SearchBoxText } from './ui/search-box.js';
 export { photon } from './providers/photon.js';

@@ -21,6 +21,7 @@ npm run build
 | `src/providers` | Geocoders |
 | `src/maps` | Map libraries |
 | `src/ui` | Search box |
+| `src/react` | Component and hook for React |
 | `demo` | Demo site |
 
 - New providers need a test with a real response.

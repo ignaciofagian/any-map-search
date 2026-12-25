@@ -8,6 +8,7 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: 'any-map-search/style.css', replacement: path('../src/ui/style.css') },
+      { find: 'any-map-search/react', replacement: path('../src/react/index.ts') },
       { find: /^any-map-search\/(\w+)$/, replacement: path('../src/maps/$1.ts') },
       { find: 'any-map-search', replacement: path('../src/index.ts') },
     ],
@@ -19,7 +20,14 @@ export default defineConfig({
     emptyOutDir: true,
     chunkSizeWarningLimit: 1500,
     rollupOptions: {
-      input: ['index.html', 'maplibre/index.html', 'leaflet/index.html', 'openlayers/index.html', 'form/index.html'].map(path),
+      input: [
+        'index.html',
+        'maplibre/index.html',
+        'leaflet/index.html',
+        'openlayers/index.html',
+        'react/index.html',
+        'form/index.html',
+      ].map(path),
     },
   },
 });

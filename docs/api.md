@@ -42,8 +42,9 @@ Results near the center of the map come first, if the provider supports it.
 | `locate()` | Selects the address where the user is. The browser asks for permission |
 | `confirm()` | Accepts the position of the pin |
 | `clear()` | Removes the text, the results and the pin |
-| `setProvider(provider)` | Changes the provider and keeps the text |
+| `setProvider(provider)` | Changes the provider and keeps the text. One with the same `name` also keeps the results |
 | `setMap(map \| null)` | Changes the map and keeps the selection |
+| `setSettings(settings)` | Replaces the options, except `provider` and `map`. Used from the next search on |
 | `on(event, listener)` | Listens to an event and returns a function to stop |
 | `destroy()` | Cancels everything and removes the pin |
 
