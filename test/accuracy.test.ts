@@ -82,3 +82,112 @@ it('does not take a state for the city with the same name', () => {
   expect(assess('defensa 1000, aldo bonzi, buenos aires', inCity('Aldo Bonzi')).accuracy).toBe('address');
   expect(assess('defensa 1000, buenos aires', inCity('Ciudad Autónoma de Buenos Aires')).accuracy).toBe('address');
 });
+
+const built = (street: string, houseNumber: string, city: string) => ({
+  ...house,
+  title: `${houseNumber} ${street}`,
+  subtitle: city,
+  address: { houseNumber, street, city },
+});
+
+it.each([
+  ['100 N Main St, Springfield', 'South Main Street', '100', 'Springfield'],
+  ['1200 E Street Northwest, Washington', 'Kirby Street Northwest', '1200', 'Washington'],
+  ['500 Pine Street NW, Atlanta', 'Pine Street Northeast', '500', 'Atlanta'],
+  ['Calle Delgado 10, Madrid', 'Calle de Goya', '10', 'Madrid'],
+  ['10 Park Street, London', 'Parker Street', '10', 'London'],
+  ['10 Churchill Street, London', 'Church Street', '10', 'London'],
+  ['10 London Road, Croydon', 'Croydon Road', '10', 'London'],
+  ['Calle Toledo 10, Madrid', 'Calle de Madrid', '10', 'Toledo'],
+  ['18 de Julio, Montevideo', 'Avenida 18 de Julio', '18', 'Montevideo'],
+  ['Carrera 7 26-20, Bogota', 'Carrera 26', '7-20', 'Bogotá'],
+  ['राम मार्ग 10', 'रमा मार्ग', '10', 'दिल्ली'],
+  ['Calle Mayor, Madrid', 'Calle Mayor', '-', 'Madrid'],
+])('does not take %s for %s %s', (query, street, houseNumber, city) => {
+  expect(assess(query, built(street, houseNumber, city)).accuracy).toBe('street');
+});
+
+it.each([
+  ['100 N Main St, Springfield', 'North Main Street', '100', 'Springfield'],
+  ['1200 E St NW, Washington', 'E Street Northwest', '1200', 'Washington'],
+  ['18 de Julio 1234, Montevideo', 'Avenida 18 de Julio', '1234', 'Montevideo'],
+  ['Carrera 7 26-20, Bogota', 'Carrera 7', '26-20', 'Bogotá'],
+  ['شارع النيل ١٠', 'شارع النيل', '10', 'القاهرة'],
+  ['Norrebrogade 10', 'Nørrebrogade', '10', 'København'],
+  ['Friedrichstr. 43, Berlin', 'Friedrichstraße', '43', 'Berlin'],
+  ['Madrid, Gran Via 28', 'Gran Vía', '28', 'Madrid'],
+  ['221B Baker Street London', 'Baker Street', '221B', 'London'],
+  ['10 Downing St SW1A 2AA', 'Downing Street', '10', 'London SW1A 2AA'],
+])('takes %s for %s %s', (query, street, houseNumber, city) => {
+  expect(assess(query, built(street, houseNumber, city))).toEqual({ accuracy: 'address', missingNumbers: [] });
+});
+
+it('reports a house number that is also in the street or the postcode', () => {
+  const mitre = { ...street, title: 'Mitre', address: { street: 'Mitre', city: 'Olivos', postcode: '1636' } };
+  expect(assess('Mitre 1636, Olivos', mitre).missingNumbers).toEqual(['1636']);
+  expect(assess('Mitre, 1636 Olivos', mitre).missingNumbers).toEqual([]);
+  const julio = { ...street, title: '18 de Julio', address: { street: '18 de Julio' } };
+  expect(assess('18 de Julio 18', julio).missingNumbers).toEqual(['18']);
+});
+
+it.each([
+  ['100 S Main St, Springfield', 'North Main Street', '100', 'Springfield'],
+  ['100 Main St, Springfield', 'North Main Street', '100', 'Springfield'],
+  ['12 Avenue A, New York', 'Avenue B', '12', 'New York'],
+  ['Calle C 10, Sevilla', 'Calle A', '10', 'Sevilla'],
+  ['10 Oak St, Dallas', 'Oakwood Street', '10', 'Dallas'],
+  ['10 Oak Hill Ct, Dallas', 'Oak Hill Drive', '10', 'Dallas'],
+  ['10 Park Road, London', 'Holland Park Road', '10', 'London'],
+  ['Calle Sol 5, Madrid', 'Calle Soledad', '5', 'Madrid'],
+  ['Av. Santa Fe 1000, Santa Fe', 'Avenida Santa Fe', '1000', 'Buenos Aires'],
+  ['Calle San Martín 10, San Juan', 'Calle San Juan', '10', 'San Martín'],
+  ['Rua Direita, S/N, Lisboa', 'Rua Direita', 'S/N', 'Lisboa'],
+  ['부산 중앙로 10', '중앙로', '10', '대구광역시'],
+])('does not take %s for %s %s, %s', (query, street, houseNumber, city) => {
+  expect(assess(query, built(street, houseNumber, city)).accuracy).toBe('street');
+});
+
+it.each([
+  ['10 Mill Ln, York', 'Mill Lane', '10', 'York'],
+  ['10 Kings Road, London', "King's Road", '10', 'London'],
+  ['80 Saint Marks Pl, New York', 'St. Marks Place', '80', 'New York'],
+  ['Cra 7 # 26-20, Bogotá', 'Carrera 7', '26-20', 'Bogotá'],
+  ['Rua Augusta, 1500 - São Paulo', 'Rua Augusta', '1500', 'São Paulo'],
+  ['Calle Mayor, nº 5, Madrid', 'Calle Mayor', '5', 'Madrid'],
+  ['Calle Treinta y Tres 600, Minas', 'Treinta y Tres', '600', 'Minas'],
+  ['ул. Ленина, д. 5, Москва', 'улица Ленина', '5', 'Москва'],
+  ['서울 세종대로 110', '세종대로', '110', '서울특별시'],
+])('takes %s for %s %s, %s', (query, street, houseNumber, city) => {
+  expect(assess(query, built(street, houseNumber, city))).toEqual({ accuracy: 'address', missingNumbers: [] });
+});
+
+it.each([
+  ['100 Main St, Springfield, IL', 'address'],
+  ['100 Main St Springfield IL', 'address'],
+  ['100 Main St, Springfield, IL 62701-1234', 'address'],
+  ['100 Main St, Springfield, MA', 'street'],
+  ['100 Main St Springfield MA', 'street'],
+])('checks the state and the postcode of %s', (query, accuracy) => {
+  const place = built('Main Street', '100', 'Springfield');
+  const address = { ...place.address, state: 'Illinois', postcode: '62701' };
+  expect(assess(query, { ...place, address }).accuracy).toBe(accuracy);
+});
+
+it('accepts postcodes with another spacing', () => {
+  const place = built('Damrak', '1', 'Amsterdam');
+  const address = { ...place.address, postcode: '1012LG' };
+  expect(assess('Damrak 1, 1012 LG Amsterdam', { ...place, address }).accuracy).toBe('address');
+});
+
+it('reports a number that is only in the name or the district', () => {
+  const place = built('Main Street', '5', 'Dublin');
+  const studio = { ...place, title: 'Studio 24', address: { ...place.address, name: 'Studio 24' } };
+  expect(assess('24 Main Street, Dublin', studio).missingNumbers).toEqual(['24']);
+  const district = { ...place, address: { ...place.address, district: 'Dublin 10' } };
+  expect(assess('10 Main Street, Dublin', district).missingNumbers).toEqual(['10']);
+});
+
+it('asks when the typed number is in another city', () => {
+  const shop = { ...built('High Street', '10', 'London'), kind: 'poi' as const, title: 'Shop' };
+  expect(assess('10 High Street, Oxford', shop).accuracy).toBe('street');
+});
