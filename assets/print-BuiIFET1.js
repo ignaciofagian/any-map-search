@@ -1,0 +1,1 @@
+var e=document.getElementById(`output`);function t({accuracy:t,missingNumbers:n,position:r,address:i}){e.textContent=JSON.stringify({accuracy:t,missingNumbers:n,position:r,address:i},null,2)}export{t};
