@@ -9,7 +9,7 @@ Address search for MapLibre, Leaflet and OpenLayers, with the geocoder you choos
 
 [Demos](https://ignaciofagian.github.io/any-map-search/) | [API](docs/api.md) | [React](docs/react.md) | [Write an adapter](docs/adapters.md)
 
-![A search for "999 Abbey Road, London". The street was found but the number was not, so the box asks to move the pin.](docs/screenshot.jpg)
+![A search for "Calle Betis 21, Sevilla". The street is found but the house is not, so the box says it, and the user moves the pin to number 21 and confirms.](docs/demo.gif)
 
 - **One search box, any map.** Change the map or the geocoder without touching the rest.
 - **Tells you how exact a result is.** If a house number is not in the data, the user can move the pin instead of getting a wrong address.
