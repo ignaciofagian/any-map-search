@@ -176,7 +176,7 @@ To change only the color, use `.ams-pin { color: ... }`.
 
 ### photon
 
-[Photon](https://photon.komoot.io), without a key.
+[Photon](https://photon.komoot.io), without a key. Its [demo server](https://github.com/komoot/photon#demo-server) is only for projects with very occasional searches and can stop answering if you send many. For anything else, [run your own](https://github.com/komoot/photon#installation) and set `url`.
 
 | Option | Default | |
 | --- | --- | --- |
