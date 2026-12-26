@@ -1,6 +1,6 @@
 {
   "name": "any-map-search",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Address search for MapLibre, Leaflet and OpenLayers, with the geocoder you choose.",
   "keywords": [
     "geocoder",
