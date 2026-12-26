@@ -115,11 +115,18 @@ createSearchBox(search, { container: document.querySelector('#address') });
 
 | Provider | Key | While typing | Notes |
 | --- | --- | --- | --- |
-| [`photon()`](docs/api.md#photon) | No | Yes | The public server is for light use |
+| [`photon()`](docs/api.md#photon) | No | Yes | The public server is only for trying it and very occasional searches |
 | [`nominatim()`](docs/api.md#nominatim) | No | On Enter | The public server allows one request per second |
 | [`geoapify()`](docs/api.md#geoapify) | Yes | Yes | |
 
 All three use OpenStreetMap data. The credits each one asks for are shown under the results. Check the terms of the provider before going to production.
+
+The examples use the [demo server of Photon](https://github.com/komoot/photon#demo-server) because it needs no key. Before you publish your site, change to your own server or to a provider with a plan for your traffic:
+
+```ts
+photon({ url: 'https://photon.example.com' });
+geoapify({ apiKey: 'YOUR_KEY' });
+```
 
 You can also [add your own](docs/adapters.md#providers).
 
