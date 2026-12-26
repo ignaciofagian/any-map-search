@@ -200,3 +200,15 @@ it('keeps the focus in a shadow root', async () => {
   box.element.blur();
   expect(box.element.hasAttribute('tabindex')).toBe(false);
 });
+
+it('keeps the typed number when its house is confirmed', async () => {
+  const street = { ...house, kind: 'street' as const, title: 'Calle Betis', fullText: '', address: { street: 'Calle Betis', city: 'Sevilla' } };
+  const { search, box } = await setup(fakeProvider([street]));
+  search.setMap(fakeMap());
+  search.query('Calle Betis 21, Sevilla');
+  await vi.advanceTimersByTimeAsync(300);
+  search.select(search.state.results[0]!);
+  expect(box.input.value).not.toContain('21');
+  search.confirm();
+  expect(box.input.value).toBe('Calle Betis 21, Sevilla');
+});

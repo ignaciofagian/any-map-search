@@ -155,7 +155,9 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
     mount();
     element.classList.toggle('ams-loading', state.status === 'loading');
     if (state.selected) {
-      if (state.selected !== shown?.selected) input.value = labelOf(state.selected);
+      const { accuracy, missingNumbers } = state.selected;
+      const isOwnText = accuracy === 'confirmed' && missingNumbers.length > 0 && state.query !== '';
+      if (state.selected !== shown?.selected) input.value = isOwnText ? state.query : labelOf(state.selected);
     } else if ((shown?.selected || state.query !== shown?.query) && input.value !== state.query) {
       input.value = state.query;
     }
