@@ -172,6 +172,10 @@ maplibre(map, {
 
 See [texts](docs/api.md#texts), [styles](docs/api.md#styles) and [pins](docs/api.md#maps) in the API. To build your own interface, use `createSearch` without `createSearchBox`.
 
+## Questions
+
+Ask in [Discussions](https://github.com/ignaciofagian/any-map-search/discussions). For bugs, open an [issue](https://github.com/ignaciofagian/any-map-search/issues).
+
 ## Development
 
 ```sh
