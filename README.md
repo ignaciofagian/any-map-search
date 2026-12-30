@@ -1,5 +1,6 @@
 # any-map-search
 
+[![CI](https://github.com/ignaciofagian/any-map-search/actions/workflows/ci.yml/badge.svg)](https://github.com/ignaciofagian/any-map-search/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/any-map-search)](https://www.npmjs.com/package/any-map-search)
 [![Demos](https://img.shields.io/github/deployments/ignaciofagian/any-map-search/github-pages?label=demos)](https://ignaciofagian.github.io/any-map-search/)
 [![Types included](https://img.shields.io/npm/types/any-map-search)](docs/api.md)
