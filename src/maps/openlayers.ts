@@ -47,14 +47,17 @@ export function openlayers(map: Map, options: PinOptions = {}): MapAdapter {
     name: 'openlayers',
     target: map,
     getCenter() {
-      const [lng = 0, lat = 0] = toLonLat(map.getView().getCenter() ?? [0, 0], projection());
-      return { lng, lat };
+      const center = map.getView().getCenter();
+      if (!center) return null;
+      const [lng, lat] = toLonLat(center, projection());
+      return { lng: lng!, lat: lat! };
     },
     show(place) {
       const [width = 0, height = 0] = map.getSize() ?? [];
       const { top, right, bottom, left } = paddingOf(width, height, hasBox);
+      const duration = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 500;
       const extent = transformExtent(boundsOf(place), 'EPSG:4326', projection());
-      map.getView().fit(extent, { padding: [top, right, bottom, left], maxZoom: MAX_ZOOM, duration: 500 });
+      map.getView().fit(extent, { padding: [top, right, bottom, left], maxZoom: MAX_ZOOM, duration });
     },
     setPin(position, listener) {
       onMove = listener;

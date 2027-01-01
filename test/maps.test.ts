@@ -7,6 +7,7 @@ import { createSearch } from '../src/core/search.js';
 import type { Place, ProviderPlace } from '../src/core/types.js';
 import { leaflet } from '../src/maps/leaflet.js';
 import { openlayers } from '../src/maps/openlayers.js';
+import { paddingOf } from '../src/maps/view.js';
 import { createSearchBox } from '../src/ui/search-box.js';
 import { fakeProvider, house, withReverse } from './helpers.js';
 
@@ -114,4 +115,26 @@ it('does not click the map when the pin is clicked', () => {
   leaflet(map).setPin({ lng: -0.12, lat: 51.5 }, () => {});
   container.querySelector('.ams-pin')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   expect(onClick).not.toHaveBeenCalled();
+});
+
+it('has no center before the OpenLayers view has one', () => {
+  expect(openlayers(new OlMap({ target: container, controls: [], view: new View() })).getCenter()).toBeNull();
+});
+
+it('does not use the closest zoom for a large place on a hidden Leaflet map', () => {
+  const hidden = document.createElement('div');
+  const map = new LeafletMap(hidden, { center: [0, 0], zoom: 3, zoomAnimation: false });
+  leaflet(map).show(found({ ...house, bounds: [-3, 50, 3, 53] }));
+  expect(map.getZoom()).toBeLessThan(8);
+  expect(map.getCenter().lat).toBeCloseTo(51.5, 0);
+});
+
+it('leaves room for the place on any size of map', () => {
+  for (const [width, height] of [[300, 70], [60, 400], [30, 30]] as const) {
+    for (const hasBox of [true, false]) {
+      const { top, right, bottom, left } = paddingOf(width, height, hasBox);
+      expect(top + bottom).toBeLessThan(height);
+      expect(left + right).toBeLessThan(width);
+    }
+  }
 });

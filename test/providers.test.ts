@@ -141,3 +141,18 @@ it('accepts Photon places without an id or with an empty name', async () => {
   expect(places.map(({ title }) => title)).toEqual(['Oslo', 'Bergen']);
   expect(new Set(places.map(({ id }) => id)).size).toBe(2);
 });
+
+it('uses the hamlet when Nominatim has no city', async () => {
+  const address = { road: 'Ruta 9', house_number: '5', hamlet: 'La Coronilla', country: 'Uruguay' };
+  const result = { place_id: 1, lat: '1', lon: '1', category: 'building', display_name: 'Ruta 9 5', address, boundingbox: ['0', '1', '0', '1'] };
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify([result])));
+  const [place] = await nominatim().search({ text: 'ruta 9 5', limit: 1 }, new AbortController().signal);
+  expect(place?.address.city).toBe('La Coronilla');
+});
+
+it('keeps both the district and the suburb of Geoapify', async () => {
+  const result = { place_id: '1', result_type: 'building', lon: 1, lat: 1, district: 'Centro', suburb: 'Pocitos', formatted: 'Calle A 5' };
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ results: [result] })));
+  const [place] = await geoapify({ apiKey: 'k' }).search({ text: 'pocitos', limit: 1 }, new AbortController().signal);
+  expect(place?.fullText).toBe('Calle A 5, Pocitos, Centro');
+});

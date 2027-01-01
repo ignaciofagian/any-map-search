@@ -21,3 +21,8 @@ it('does not replace a typed number with the one next door', () => {
 it('does not keep the bounds of the whole street', () => {
   expect(describe({ ...street, bounds: [0, 0, 1, 1] }, house.position, true).bounds).toBeUndefined();
 });
+
+it('measures across the antimeridian', () => {
+  const found = { ...house, position: { lng: 179.99999, lat: 0 } };
+  expect(describe(found, { lng: -179.99999, lat: 0 }, true).address.houseNumber).toBe('10');
+});

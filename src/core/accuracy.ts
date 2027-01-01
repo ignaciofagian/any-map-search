@@ -1,5 +1,5 @@
 import type { Accuracy, Address, ProviderPlace } from './types.js';
-import { hasDigit, isCodeOf, isOptionalType, isSame, isStreetType, isWord, tokens } from './words.js';
+import { countryNames, hasDigit, isCodeOf, isOptionalType, isSame, isStreetType, isWord, tokens } from './words.js';
 
 interface Word {
   text: string;
@@ -23,11 +23,35 @@ const isMost = (count: number, total: number): boolean => count > total / 2;
 /** Typed words without the numbers of the street name, so "18 de Julio" is not house 18. */
 function withoutStreetNumbers(typed: Word[], street: string[]): Word[] {
   const rest = [...typed];
-  for (const number of street.filter(hasDigit)) {
-    const index = rest.findIndex(({ text }) => text === number);
+  // "5th" is also in "Fifth Avenue".
+  for (const token of street) {
+    const index = rest.findIndex(({ text }) => hasDigit(text) && isSame(text, token, false));
     if (index >= 0) rest[index] = { ...rest[index]!, text: '' };
   }
   return rest;
+}
+
+const HOUSE_WITH_LETTER = /^\d+([a-z]|bis|ter)$/;
+
+/** "12 A" is "12A". Only the letter of the house is joined, because "10 E Main St" has another one. */
+function joinHouseLetter(typed: Word[], houseNumber: string): Word[] {
+  if (!HOUSE_WITH_LETTER.test(houseNumber)) return typed;
+  const index = typed.findIndex(({ text, part }, i) => {
+    const next = typed[i + 1];
+    return next?.part === part && text + next.text === houseNumber;
+  });
+  if (index < 0) return typed;
+  return [...typed.slice(0, index), { ...typed[index + 1]!, text: houseNumber }, ...typed.slice(index + 2)];
+}
+
+/** One house can have several numbers, as in "12;14". */
+function typedHouseNumber(typed: Word[], houseNumber = ''): string[] {
+  const numbers = houseNumber.split(/[;,]/).map((text) => {
+    const all = tokens(text);
+    const joined = all.join('');
+    return all.length === 2 && HOUSE_WITH_LETTER.test(joined) ? [joined] : all;
+  });
+  return numbers.find((number) => findHouseNumber(joinHouseLetter(typed, number.join('')), number) >= 0) ?? tokens(houseNumber);
 }
 
 function findHouseNumber(typed: Word[], houseNumber: string[]): number {
@@ -41,16 +65,30 @@ function isTypedStreet(near: Word[], others: Word[], address: Address): boolean 
   const isTyped = (token: string) => near.some((word) => matches(word, token));
 
   // "N Main St" is not "S Main St", and "Calle C" is not "Calle A".
-  const isDecisive = ({ text }: Word) => /^([a-z]|[ns][ew])$/.test(text) || (text.length < 4 && isStreetType(text));
+  // The first "Dr" is a doctor, and the last one is a drive.
+  const isDoctor = (word: Word) => word.text === 'dr' && word === near[0] && near.length > 1;
+  const isDecisive = (word: Word) =>
+    /^([a-z]|[ns][ew])$/.test(word.text) || (word.text.length < 4 && isStreetType(word.text) && !isDoctor(word));
   const isRepeated = (token: string) => near.some(({ text }) => text === token);
+  // "Luis A. de Herrera" is "Luis Alberto de Herrera".
+  const isInitialOf = ({ text }: Word, token: string) => {
+    const previous = street[street.indexOf(token) - 1];
+    if (!/^[a-z]$/.test(text) || token.length < 3 || !token.startsWith(text) || isStreetType(token) || isTyped(token)) return false;
+    if (!previous || !isWord(previous) || isStreetType(previous)) return false;
+    return near.some((word, i) => word.text === text && near[i - 1]?.text === previous);
+  };
   const isFound = (word: Word) =>
+    street.some((token) => isInitialOf(word, token)) ||
     street.some((token) => token === word.text || (matches(word, token) && !isRepeated(token)));
   if (near.some((word) => isDecisive(word) && !isFound(word))) return false;
 
   // With its type, the name is complete: "Park Road" is not "Holland Park Road".
   const untyped = street.filter((token) => isWord(token) && !isTyped(token));
   const hasType = street.some((token) => isStreetType(token) && isTyped(token));
-  const isMinor = (token: string) => isStreetType(token) || /^(del|las|los|des|general)$/.test(token);
+  const isMinor = (token: string) =>
+    isStreetType(token) ||
+    /^(del|las|los|des|general|doctor)$/.test(token) ||
+    near.some((word) => isInitialOf(word, token));
   if (hasType && !untyped.every(isMinor)) return false;
 
   // "San Martín 10, San Juan" is not "San Juan 10, San Martín".
@@ -83,12 +121,14 @@ function isTypedPlace(typed: Word[], others: Word[], address: Address): boolean 
   // "Buenos Aires" is a city and also the state of many others.
   const city = tokens(address.city, address.district);
   const region = tokens(address.county, address.state);
+  // "Ciudad Autónoma de Buenos Aires" is the city itself.
+  if (city.length > 0 && region.includes('autonoma') && tokens(address.city).every((token) => region.includes(token))) return true;
   const words = typed.filter((word) => isWord(word.text) && !isIn(street, word));
   const isOnlyIn = (list: string[], other: string[]) => words.some((word) => isIn(list, word) && !isIn(other, word));
   return !address.city || !isOnlyIn(region, city) || isOnlyIn(city, region);
 }
 
-function isTypedAddress(typed: Word[], start: number, place: ProviderPlace): boolean {
+function isTypedAddress(typed: Word[], start: number, numberLength: number, place: ProviderPlace): boolean {
   const { title, subtitle, fullText, address } = place;
   const known = tokens(title, subtitle, fullText, ...Object.values(address));
   if (typed.some((word) => isWord(word.text) && !isIn(known, word))) return false;
@@ -96,20 +136,28 @@ function isTypedAddress(typed: Word[], start: number, place: ProviderPlace): boo
   const street = tokens(address.street);
   const { part } = typed[start]!;
   const before = typed.slice(0, start);
-  const after = typed.slice(start + tokens(address.houseNumber).length);
+  const after = typed.slice(start + numberLength);
   const sides = [before, after].map((words) => words.filter((word) => word.part === part));
   const near = sides.find((words) => words.some((word) => isIn(street, word))) ?? [...before, ...after];
   const others = [...before, ...after].filter((word) => !near.includes(word));
   return isTypedStreet(near, others, address) && isTypedPlace(typed, others, address);
 }
 
-export function assess(query: string, place: ProviderPlace): { accuracy: Accuracy; missingNumbers: string[] } {
+export function assess(
+  query: string,
+  found: ProviderPlace,
+  language?: string,
+): { accuracy: Accuracy; missingNumbers: string[] } {
+  // Without this, "Madrid, Spain" does not match "Madrid, España".
+  const fullText = [found.fullText, ...countryNames(found.address.countryCode, language)].join(' ');
+  const place = { ...found, fullText };
   const { houseNumber, street: streetName, ...others } = place.address;
   const street = tokens(streetName);
-  const number = tokens(houseNumber);
   const all = tokens(...Object.values(place.address));
   const hasType = street.some(isStreetType);
-  const typed = parse(query).filter(({ text }) => hasType || !isOptionalType(text) || all.includes(text));
+  const words = parse(query).filter(({ text }) => hasType || !isOptionalType(text) || all.includes(text));
+  const number = typedHouseNumber(words, houseNumber);
+  const typed = joinHouseLetter(words, number.join(''));
   const rest = withoutStreetNumbers(typed, street);
   const start = findHouseNumber(rest, number);
 
@@ -135,7 +183,7 @@ export function assess(query: string, place: ProviderPlace): { accuracy: Accurac
 
   const isMissing = (index: number) => (!known.includes(rest[index]!.text) && !isPostcode(index)) || isOtherHouse(index);
   const missingNumbers = rest.filter(({ text }, index) => hasDigit(text) && isMissing(index)).map(({ text }) => text);
-  const isExact = start >= 0 && !missingNumbers.length && isTypedAddress(typed, start, place);
+  const isExact = start >= 0 && !missingNumbers.length && isTypedAddress(typed, start, number.length, place);
   const isHouse = place.kind === 'address' || start >= 0;
   return { accuracy: isExact ? 'address' : isHouse ? 'street' : place.kind, missingNumbers };
 }

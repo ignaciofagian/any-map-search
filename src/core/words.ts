@@ -11,6 +11,7 @@ const ABBREVIATIONS = new Map(
   pkwy parkway, hwy highway, c calle, cl calle, cll calle, cra carrera, cr carrera, kr carrera, kra carrera,
   ctra carretera, pl place plaza platz, pza plaza, plza plaza, bv bulevar, bvar bulevar, r rua rue, v via,
   p piazza praca, str strasse, cad caddesi, sok sokak, ул улица, просп проспект, gral general,
+  1st first, 2nd second, 3rd third, 4th fourth, 5th fifth, 6th sixth, 7th seventh, 8th eighth, 9th ninth, 10th tenth,
   us usa, uk united, nsw wales, vic victoria, qld queensland, cdmx mexico, caba autonoma`
     .split(',')
     .map((line) => line.trim().split(' '))
@@ -58,10 +59,22 @@ export const isOptionalType = (token: string): boolean => expand(token).some((wo
 
 export function isSame(typed: string, known: string, isUnfinished: boolean): boolean {
   if (typed === known) return true;
-  if (hasDigit(typed) || hasDigit(known)) return false;
   if (expand(typed).includes(known) || expand(known).includes(typed)) return true;
+  if (hasDigit(typed) || hasDigit(known)) return false;
   const canBeShort = (isUnfinished && typed.length > 1) || CJK_WORD.test(typed) || /..str$/.test(typed);
   return canBeShort && known.startsWith(typed);
+}
+
+/** Name of a country in English and in the language of the search. */
+export function countryNames(code: string | undefined, language: string | undefined): string[] {
+  if (!code) return [];
+  return ['en', language].flatMap((locale) => {
+    try {
+      return locale ? [new Intl.DisplayNames(locale.replace('_', '-'), { type: 'region' }).of(code) ?? ''] : [];
+    } catch {
+      return []; // The language or the code is not valid.
+    }
+  });
 }
 
 /** "IL" is Illinois, and "MA" is Massachusetts. */

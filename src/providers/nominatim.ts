@@ -35,7 +35,7 @@ function toPlace(result: NominatimResult): ProviderPlace {
   const line = streetLine(a.road, a.house_number, a.country_code);
   const title = result.name || line || result.display_name;
   const district = a.suburb ?? a.city_district ?? a.neighbourhood;
-  const city = a.city ?? a.town ?? a.village ?? a.municipality;
+  const city = a.city ?? a.town ?? a.village ?? a.municipality ?? a.hamlet;
   const [south, north, west, east] = result.boundingbox.map(Number) as [number, number, number, number];
   return {
     id: `${result.osm_type ?? 'place'}/${result.osm_id ?? result.place_id}`,

@@ -173,3 +173,19 @@ it('keeps the focus when the map is ready', async () => {
   await render(<AddressSearch provider={provider} map={fakeMap()} />);
   expect(document.activeElement).toBe(input());
 });
+
+it('finishes a submitted search after Activity hides it', async () => {
+  const provider = { ...fakeProvider(), autocomplete: false };
+  const app = (mode: 'visible' | 'hidden') => (
+    <Activity mode={mode}>
+      <AddressSearch provider={provider} map={fakeMap()} />
+    </Activity>
+  );
+  await render(app('visible'));
+  await type('treinta y tres');
+  provider.search.mockImplementationOnce(() => new Promise(() => {}));
+  await act(async () => void input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })));
+  await render(app('hidden'));
+  await render(app('visible'));
+  expect(document.querySelectorAll('.ams-option')).toHaveLength(2);
+});

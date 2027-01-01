@@ -58,6 +58,7 @@ function toPlace(result: GeoapifyResult): ProviderPlace {
       country: result.country,
       countryCode: result.country_code?.toUpperCase(),
     }),
+    fullText: joinParts(result.formatted, result.suburb, result.district),
     raw: result,
   };
 }
