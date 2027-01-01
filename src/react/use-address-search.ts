@@ -48,7 +48,11 @@ export function useAddressSearch(options: AddressSearchOptions): AddressSearchSt
     // Effects run again in StrictMode and Activity.
     const { selected, status, query } = search.state;
     if (selected && search.map) search.setMap(search.map);
-    else if (status === 'loading') search.query(query);
+    else if (status === 'loading') {
+      search.query(query);
+      // It came from submit(), and the text alone does not search.
+      if (search.state.status === 'idle') search.submit();
+    }
     const stops = [
       search.on('select', (place) => latest.current.onSelect?.(place)),
       search.on('confirm', (place) => latest.current.onConfirm?.(place)),

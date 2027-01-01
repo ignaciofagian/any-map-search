@@ -3,6 +3,9 @@ import type { MapAdapter, Position } from '../core/types.js';
 import { createPin, type PinOptions } from './pin.js';
 import { boundsOf, MAX_ZOOM, paddingOf } from './view.js';
 
+/** Negative padding, as if the map were 300 pixels wide. */
+const HIDDEN = { top: -150, right: -150, bottom: -150, left: -150 };
+
 export function leaflet(map: Map, options: PinOptions = {}): MapAdapter {
   const { anchor = 'bottom' } = options;
   let hasBox = false;
@@ -23,7 +26,8 @@ export function leaflet(map: Map, options: PinOptions = {}): MapAdapter {
     show(place) {
       const [west, south, east, north] = boundsOf(place);
       const { x, y } = map.getSize();
-      const { top, right, bottom, left } = paddingOf(x, y, hasBox);
+      // A hidden map has no size, and Leaflet would use the closest zoom for a whole country.
+      const { top, right, bottom, left } = x && y ? paddingOf(x, y, hasBox) : HIDDEN;
       map.fitBounds([[south, west], [north, east]], {
         paddingTopLeft: [left, top],
         paddingBottomRight: [right, bottom],

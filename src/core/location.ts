@@ -28,7 +28,8 @@ const METERS_PER_DEGREE = 111_320;
 const NEARBY = 50;
 
 function distance(a: Position, b: Position): number {
-  const x = (a.lng - b.lng) * Math.cos((a.lat * Math.PI) / 180);
+  // 179.9 and -179.9 are close.
+  const x = (((a.lng - b.lng + 540) % 360) - 180) * Math.cos((a.lat * Math.PI) / 180);
   return Math.hypot(x, a.lat - b.lat) * METERS_PER_DEGREE;
 }
 

@@ -15,6 +15,9 @@ export function boundsOf({ position: { lng, lat }, bounds = [lng, lat, lng, lat]
 /** Space around the place. On small maps it leaves the pin below the search box. */
 export function paddingOf(width: number, height: number, hasBox: boolean) {
   const isCovered = hasBox && width < BOX_WIDTH * 2;
-  const top = isCovered ? Math.max(MARGIN, Math.min(BOX_HEIGHT, height * 0.6)) : MARGIN;
-  return { top, right: MARGIN, bottom: MARGIN, left: MARGIN };
+  // More padding than map leaves no place to show.
+  const x = Math.min(MARGIN, width / 4);
+  const y = Math.min(MARGIN, height / 4);
+  const top = isCovered ? Math.max(y, Math.min(BOX_HEIGHT, height * 0.6)) : y;
+  return { top, right: x, bottom: y, left: x };
 }

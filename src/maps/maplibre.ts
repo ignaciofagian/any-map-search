@@ -24,7 +24,11 @@ export function maplibre(map: Map, options: PinOptions = {}): MapAdapter {
     },
     show(place) {
       const { clientWidth, clientHeight } = map.getContainer();
-      map.fitBounds(boundsOf(place), { padding: paddingOf(clientWidth, clientHeight, hasBox), maxZoom: MAX_ZOOM });
+      map.fitBounds(boundsOf(place), {
+        padding: paddingOf(clientWidth, clientHeight, hasBox),
+        maxZoom: MAX_ZOOM,
+        bearing: map.getBearing(),
+      });
     },
     setPin(position, listener) {
       onMove = listener;

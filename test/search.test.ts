@@ -311,3 +311,13 @@ it('keeps a confirmation made while the pin moves', async () => {
   await settle();
   expect(search.state.selected?.accuracy).toBe('confirmed');
 });
+
+it('does not call a listener removed by another one', () => {
+  const search = createSearch({ provider: fakeProvider() });
+  const removed = vi.fn();
+  let stop = () => {};
+  search.on('select', () => stop());
+  stop = search.on('select', removed);
+  search.select({ ...house, accuracy: 'address', missingNumbers: [] });
+  expect(removed).not.toHaveBeenCalled();
+});

@@ -191,3 +191,45 @@ it('asks when the typed number is in another city', () => {
   const shop = { ...built('High Street', '10', 'London'), kind: 'poi' as const, title: 'Shop' };
   expect(assess('10 High Street, Oxford', shop).accuracy).toBe('street');
 });
+
+it.each([
+  ['Calle Mayor 14, Madrid', 'Calle Mayor', '12;14', 'Madrid'],
+  ['Calle Mayor 12A, Madrid', 'Calle Mayor', '12 A', 'Madrid'],
+  ['Calle Mayor 12 A, Madrid', 'Calle Mayor', '12A', 'Madrid'],
+  ['10 bis rue de Rivoli, Paris', 'Rue de Rivoli', '10bis', 'Paris'],
+  ['350 Fifth Avenue, New York', '5th Avenue', '350', 'New York'],
+  ['350 5th Ave, New York', 'Fifth Avenue', '350', 'New York'],
+  ['Dr. Luis A. de Herrera 1000, Montevideo', 'Avenida Doctor Luis Alberto de Herrera', '1000', 'Montevideo'],
+  ['Dr. Luis A. de Herrera 1000, Montevideo', 'Avenida Luis Alberto de Herrera', '1000', 'Montevideo'],
+  ['Avda. Luis A. de Herrera 1000, Montevideo', 'Avenida Doctor Luis Alberto de Herrera', '1000', 'Montevideo'],
+])('accepts %s for %s %s, %s', (query, street, houseNumber, city) => {
+  expect(assess(query, built(street, houseNumber, city))).toEqual({ accuracy: 'address', missingNumbers: [] });
+});
+
+it.each([
+  ['Calle Mayor 13, Madrid', 'Calle Mayor', '12;14', 'Madrid'],
+  ['Calle Mayor 12 B, Madrid', 'Calle Mayor', '12A', 'Madrid'],
+  ['Carrera 7 262-0, Bogota', 'Carrera 7', '26-20', 'Bogotá'],
+  ['10 Oak Dr, Dallas', 'Oak Street', '10', 'Dallas'],
+  ['Calle A 10, Sevilla', 'Calle Alberto', '10', 'Sevilla'],
+  ['350 Fifth Avenue, New York', '6th Avenue', '350', 'New York'],
+  ['Luis B. de Herrera 1000, Montevideo', 'Avenida Luis Alberto de Herrera', '1000', 'Montevideo'],
+])('does not accept %s for %s %s, %s', (query, street, houseNumber, city) => {
+  expect(assess(query, built(street, houseNumber, city)).accuracy).toBe('street');
+});
+
+it('knows the country in English and in the language of the search', () => {
+  const place = built('Calle Mayor', '5', 'Madrid');
+  const inSpain = { ...place, address: { ...place.address, country: 'España', countryCode: 'ES' } };
+  expect(assess('Calle Mayor 5, Madrid, Spain', inSpain).accuracy).toBe('address');
+  expect(assess('Calle Mayor 5, Madrid, Spagna', inSpain, 'it_IT').accuracy).toBe('address');
+  expect(assess('Calle Mayor 5, Madrid, Colombia', inSpain).accuracy).toBe('street');
+  const badCode = { ...place, address: { ...place.address, countryCode: '?' } };
+  expect(assess('Calle Mayor 5, Madrid', badCode, 'not a language').accuracy).toBe('address');
+});
+
+it('knows that CABA is the city of Buenos Aires', () => {
+  const place = built('Avenida Corrientes', '1000', 'Buenos Aires');
+  const address = { ...place.address, state: 'Ciudad Autónoma de Buenos Aires' };
+  expect(assess('Avda. Corrientes 1000, CABA', { ...place, address }).accuracy).toBe('address');
+});

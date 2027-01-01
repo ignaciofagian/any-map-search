@@ -99,6 +99,7 @@ export function createSearch(options: SearchOptions): Search {
     for (const listener of [...listeners[event]]) {
       // A listener can change the state again: the others already have the new one.
       if (event === 'change' && value !== state) return;
+      if (!listeners[event].has(listener)) continue;
       try {
         listener(value);
       } catch (error) {
@@ -170,7 +171,7 @@ export function createSearch(options: SearchOptions): Search {
     void run(
       async (signal) => {
         const found = await provider.search(query, signal);
-        const results = found.map((place) => ({ ...place, ...assess(text, place) }));
+        const results = found.map((place) => ({ ...place, ...assess(text, place, language) }));
         return results.sort((a, b) => Number(b.accuracy === 'address') - Number(a.accuracy === 'address'));
       },
       (results) => update({ status: 'ready', results }),

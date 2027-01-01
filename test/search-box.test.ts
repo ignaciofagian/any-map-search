@@ -212,3 +212,42 @@ it('keeps the typed number when its house is confirmed', async () => {
   search.confirm();
   expect(box.input.value).toBe('Calle Betis 21, Sevilla');
 });
+
+const panelOf = (element: HTMLElement) => element.querySelector<HTMLElement>('.ams-panel')!;
+
+it('does not choose with the Enter that ends a composition in Safari', async () => {
+  const { search, box, type, press } = await setup();
+  await type('downing street');
+  press('ArrowDown');
+  box.input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229 }));
+  expect(search.state.selected).toBeNull();
+});
+
+it('opens the results again with a click', async () => {
+  const { box, type, press } = await setup();
+  box.input.focus();
+  await type('downing street');
+  press('Escape');
+  expect(panelOf(box.element).hidden).toBe(true);
+  box.input.click();
+  expect(panelOf(box.element).hidden).toBe(false);
+});
+
+it('closes the panel of a picked position with a click outside', async () => {
+  const { search, box } = await setup(withReverse(null));
+  await search.pick({ lng: 0, lat: 0 });
+  panelOf(box.element).dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true }));
+  expect(panelOf(box.element).hidden).toBe(false);
+  document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+  expect(panelOf(box.element).hidden).toBe(true);
+});
+
+it('keeps the focus in the credits when something changes', async () => {
+  const { search, box, type } = await setup();
+  box.input.focus();
+  await type('downing street');
+  const link = box.element.querySelector('a')!;
+  link.focus();
+  search.setMap(search.map);
+  expect(document.activeElement).toBe(link);
+});

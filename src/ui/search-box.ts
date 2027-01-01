@@ -1,6 +1,6 @@
 import { LocationError } from '../core/location.js';
 import type { Search, SearchState } from '../core/search.js';
-import type { MapAdapter, Place } from '../core/types.js';
+import type { Attribution, MapAdapter, Place } from '../core/types.js';
 
 export interface SearchBoxText {
   placeholder: string;
@@ -48,6 +48,8 @@ const LOCATE_ICON =
   '<circle cx="12" cy="12" r="6"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>';
 
 const labelOf = (place: Place): string => [place.title, place.subtitle].filter(Boolean).join(', ');
+
+const MIN_LIST_HEIGHT = 60;
 
 let boxes = 0;
 
@@ -117,9 +119,21 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
     }
   };
 
+  /** Maps hide what does not fit in them, and the last results could not be reached. */
+  const fitList = () => {
+    list.style.maxHeight = '';
+    let parent = element.parentElement;
+    while (parent && getComputedStyle(parent).overflowY === 'visible') parent = parent.parentElement;
+    // The others can scroll.
+    if (!parent || !/hidden|clip/.test(getComputedStyle(parent).overflowY)) return;
+    const hidden = panel.getBoundingClientRect().bottom - parent.getBoundingClientRect().bottom;
+    if (hidden > 0) list.style.maxHeight = `${Math.max(MIN_LIST_HEIGHT, list.clientHeight - hidden - 4)}px`;
+  };
+
   const setOpen = (value: boolean) => {
     open = value;
     panel.hidden = !open;
+    if (open) fitList();
     input.setAttribute('aria-expanded', String(open && list.children.length > 0));
     if (!open) setActive(-1);
   };
@@ -148,6 +162,7 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
   };
 
   let shown: SearchState | undefined;
+  let credited: Attribution[] | undefined;
 
   const render = () => {
     if (isDestroyed) return;
@@ -176,13 +191,16 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
             : text.noResults
           : '';
     message.classList.toggle('ams-visually-hidden', state.results.length > 0);
-    attribution.replaceChildren(
-      ...search.provider.attribution.map(({ text: label, url }) => {
-        const link = make('a', '', { href: url, target: '_blank', rel: 'noopener' });
-        link.textContent = label;
-        return link;
-      }),
-    );
+    if (search.provider.attribution !== credited) {
+      credited = search.provider.attribution;
+      attribution.replaceChildren(
+        ...credited.map(({ text: label, url }) => {
+          const link = make('a', '', { href: url, target: '_blank', rel: 'noopener' });
+          link.textContent = label;
+          return link;
+        }),
+      );
+    }
     if (state.status === 'loading' && shown?.status !== 'loading') hasLeft = false;
     if (state.status !== shown?.status || state.results !== shown?.results) {
       const isDone = state.status === 'ready' || state.status === 'error';
@@ -202,17 +220,20 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
   };
 
   input.addEventListener('input', () => search.query(input.value));
-  input.addEventListener('focus', () => {
+  const reopen = () => {
     hasLeft = false;
-    if (search.state.status === 'ready' || search.state.status === 'error') setOpen(true);
-  });
+    if (!open && (search.state.status === 'ready' || search.state.status === 'error')) setOpen(true);
+  };
+  input.addEventListener('focus', reopen);
+  input.addEventListener('click', reopen);
   element.addEventListener('focusout', ({ relatedTarget }) => {
     if (element.contains(relatedTarget as Node | null)) return;
     hasLeft = true;
     setOpen(false);
   });
   input.addEventListener('keydown', (event) => {
-    if (event.isComposing) return;
+    // Safari ends the composition before this event, and only the code tells.
+    if (event.isComposing || event.keyCode === 229) return;
     const { results } = search.state;
     if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && results.length > 0) {
       event.preventDefault();
@@ -248,6 +269,11 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
     if (event.target === input.form && !event.defaultPrevented) search.clear();
   };
   document.addEventListener('reset', onReset);
+  // Without the focus, as after pick(), there is no focusout to close the panel.
+  const onPointerDown = (event: Event) => {
+    if (open && !event.composedPath().includes(element)) setOpen(false);
+  };
+  document.addEventListener('pointerdown', onPointerDown, true);
   const stop = search.on('change', render);
   render();
 
@@ -258,6 +284,7 @@ export function createSearchBox(search: Search, options: SearchBoxOptions = {}):
       isDestroyed = true;
       stop();
       document.removeEventListener('reset', onReset);
+      document.removeEventListener('pointerdown', onPointerDown, true);
       unmount?.();
       element.remove();
     },
