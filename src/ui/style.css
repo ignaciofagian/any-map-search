@@ -87,6 +87,7 @@
 }
 .ams-confirm:disabled { opacity: 0.6; cursor: default; }
 .ams-pin { display: flex; width: max-content; color: #d1242f; cursor: grab; }
+.ams-pin:focus-visible { outline: 3px solid #0b63ce; outline-offset: 2px; border-radius: 4px; }
 .ams-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .ams-control { position: relative; z-index: 1; }
 .ams-control:focus-within { z-index: 2; }

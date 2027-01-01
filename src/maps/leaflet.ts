@@ -1,6 +1,6 @@
 import { Control, DivIcon, DomEvent, Marker, type Map } from 'leaflet';
 import type { MapAdapter, Position } from '../core/types.js';
-import { createPin, type PinOptions } from './pin.js';
+import { createPin, moveWithKeys, type PinOptions } from './pin.js';
 import { boundsOf, MAX_ZOOM, paddingOf } from './view.js';
 
 /** Negative padding, as if the map were 300 pixels wide. */
@@ -10,6 +10,7 @@ export function leaflet(map: Map, options: PinOptions = {}): MapAdapter {
   const { anchor = 'bottom' } = options;
   let hasBox = false;
   let pin: Marker | undefined;
+  let cancelKeys: (() => void) | undefined;
   let onMove: ((position: Position) => void) | undefined;
 
   return {
@@ -40,16 +41,21 @@ export function leaflet(map: Map, options: PinOptions = {}): MapAdapter {
         const element = createPin(options);
         element.style.transform = anchor === 'center' ? 'translate(-50%, -50%)' : 'translate(-50%, -100%)';
         const icon = new DivIcon({ html: element, className: '', iconSize: [0, 0] });
-        const marker = new Marker([position.lat, position.lng], { icon, draggable: true });
-        marker.on('dragend', () => {
+        const marker = new Marker([position.lat, position.lng], { icon, draggable: true, keyboard: false });
+        const drop = () => {
           const { lng, lat } = marker.getLatLng();
           onMove?.({ lng, lat });
-        });
+        };
+        marker.on('dragend', drop);
+        const move = (x: number, y: number) =>
+          marker.setLatLng(map.containerPointToLatLng(map.latLngToContainerPoint(marker.getLatLng()).add([x, y])));
+        cancelKeys = moveWithKeys(element, move, drop);
         pin = marker.addTo(map);
       }
       pin.setLatLng([position.lat, position.lng]);
     },
     removePin() {
+      cancelKeys?.();
       pin?.remove();
       pin = undefined;
     },

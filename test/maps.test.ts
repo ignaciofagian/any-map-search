@@ -138,3 +138,40 @@ it('leaves room for the place on any size of map', () => {
     }
   }
 });
+
+const press = (key: string, shiftKey = false) => {
+  const event = new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true });
+  container.querySelector('.ams-pin')!.dispatchEvent(event);
+  return event;
+};
+
+it('moves the pin with the arrow keys and answers once', () => {
+  const map = new LeafletMap(container, { center: [51.5, -0.12], zoom: 12, zoomAnimation: false });
+  const onMove = vi.fn();
+  leaflet(map).setPin({ lng: -0.12, lat: 51.5 }, onMove);
+  const from = map.latLngToContainerPoint([51.5, -0.12]);
+  expect(press('ArrowRight').defaultPrevented).toBe(true);
+  press('ArrowRight');
+  press('ArrowUp', true);
+  expect(press('Tab').defaultPrevented).toBe(false);
+  expect(onMove).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(500);
+  expect(onMove).toHaveBeenCalledTimes(1);
+  const to = map.latLngToContainerPoint(onMove.mock.calls[0]![0]);
+  expect([to.x - from.x, to.y - from.y]).toEqual([20, -1]);
+});
+
+it('answers at once when the pin loses the focus, and never after it is removed', () => {
+  const map = new LeafletMap(container, { center: [51.5, -0.12], zoom: 12, zoomAnimation: false });
+  const adapter = leaflet(map);
+  const onMove = vi.fn();
+  adapter.setPin({ lng: -0.12, lat: 51.5 }, onMove);
+  press('ArrowLeft');
+  container.querySelector('.ams-pin')!.dispatchEvent(new Event('blur'));
+  vi.advanceTimersByTime(500);
+  expect(onMove).toHaveBeenCalledTimes(1);
+  press('ArrowLeft');
+  adapter.removePin();
+  vi.advanceTimersByTime(500);
+  expect(onMove).toHaveBeenCalledTimes(1);
+});
