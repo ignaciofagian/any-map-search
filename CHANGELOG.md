@@ -17,6 +17,7 @@ Search box:
 
 Maps:
 
+- The pin can be moved with the arrow keys. `label` changes what screen readers say.
 - MapLibre keeps the rotation of the map when it shows a place.
 - Very small maps also move to the place.
 - Leaflet no longer uses the closest zoom for a large place when the map is hidden.

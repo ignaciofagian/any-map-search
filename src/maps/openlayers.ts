@@ -3,7 +3,7 @@ import Overlay from 'ol/Overlay.js';
 import Control from 'ol/control/Control.js';
 import { fromLonLat, getUserProjection, toLonLat, transformExtent } from 'ol/proj.js';
 import type { MapAdapter, Position } from '../core/types.js';
-import { createPin, type PinOptions } from './pin.js';
+import { createPin, moveWithKeys, type PinOptions } from './pin.js';
 import { boundsOf, MAX_ZOOM, paddingOf } from './view.js';
 
 const CLICK_TOLERANCE = 3;
@@ -14,30 +14,38 @@ export function openlayers(map: Map, options: PinOptions = {}): MapAdapter {
   const toMap = ({ lng, lat }: Position) => fromLonLat([lng, lat], projection());
   let hasBox = false;
   let pin: Overlay | undefined;
+  let cancelKeys: (() => void) | undefined;
   let onMove: ((position: Position) => void) | undefined;
 
   const createOverlay = () => {
     const element = createPin(options);
     const overlay = new Overlay({ element, positioning: `${anchor}-center` });
     element.style.touchAction = 'none';
+    const drop = () => {
+      const [lng, lat] = toLonLat(overlay.getPosition()!, projection());
+      onMove?.({ lng: lng!, lat: lat! });
+    };
+    const move = (x: number, y: number) => {
+      const from = map.getPixelFromCoordinate(overlay.getPosition()!);
+      if (from) overlay.setPosition(map.getCoordinateFromPixel([from[0]! + x, from[1]! + y]));
+    };
+    cancelKeys = moveWithKeys(element, move, drop);
     element.addEventListener('pointerdown', (start) => {
       if (start.button !== 0) return;
       const from = map.getPixelFromCoordinate(overlay.getPosition()!);
       let moved = false;
-      const move = (event: PointerEvent) => {
+      const follow = (event: PointerEvent) => {
         const [x, y] = [event.clientX - start.clientX, event.clientY - start.clientY];
         if (!moved && Math.hypot(x, y) < CLICK_TOLERANCE) return;
         moved = true;
         overlay.setPosition(map.getCoordinateFromPixel([from[0]! + x, from[1]! + y]));
       };
       const end = () => {
-        element.removeEventListener('pointermove', move);
-        if (!moved) return;
-        const [lng, lat] = toLonLat(overlay.getPosition()!, projection());
-        onMove?.({ lng: lng!, lat: lat! });
+        element.removeEventListener('pointermove', follow);
+        if (moved) drop();
       };
       element.setPointerCapture(start.pointerId);
-      element.addEventListener('pointermove', move);
+      element.addEventListener('pointermove', follow);
       element.addEventListener('lostpointercapture', end, { once: true });
     });
     return overlay;
@@ -68,6 +76,7 @@ export function openlayers(map: Map, options: PinOptions = {}): MapAdapter {
       pin.setPosition(toMap(position));
     },
     removePin() {
+      cancelKeys?.();
       if (pin) map.removeOverlay(pin);
       pin = undefined;
     },

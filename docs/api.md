@@ -169,6 +169,9 @@ All of them take the map and the same options.
 | --- | --- | --- | --- |
 | `pin` | `() => HTMLElement` | a red pin | Creates your own pin, with any size |
 | `anchor` | `'bottom' \| 'center'` | `'bottom'` | Part of the pin that marks the position |
+| `label` | `string` | English | What screen readers say about the pin |
+
+The pin also moves with the arrow keys, 10 pixels at a time, or 1 with Shift. The address is updated after the last key.
 
 To change only the color, use `.ams-pin { color: ... }`.
 
